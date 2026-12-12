@@ -6,8 +6,9 @@ parseo de cadenas/JSON, formateo de marcas temporales y auditorías
 de calidad, cardinalidad y cobertura de datos.
 """
 
-from typing import Any, Dict, Optional
 import json
+from typing import Any
+
 import pandas as pd
 
 
@@ -23,7 +24,7 @@ def obtener_tipos_columnas(df: pd.DataFrame) -> pd.DataFrame:
     })
 
 
-def parse_dict_field(val: Any) -> Dict:
+def parse_dict_field(val: Any) -> dict:
     """Parsea de forma segura un campo que contiene un diccionario o una cadena JSON."""
     if pd.isna(val):
         return {}
@@ -77,10 +78,10 @@ def auditar_merge(
     df_izq: pd.DataFrame,
     df_der: pd.DataFrame,
     df_resultado: pd.DataFrame,
-    on: Optional[Any] = None,
+    on: Any | None = None,
     nombre_union: str = "Merge",
     strict: bool = True,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """
     Comprueba la cardinalidad tras un cruce (merge) de DataFrames.
     Si strict=True, lanza ValueError e impide guardar datos si se multiplicaron filas.
@@ -119,8 +120,8 @@ def auditar_merge(
 
 def evaluar_cobertura_scheduler(
     df_snapshots: pd.DataFrame,
-    df_stations: Optional[pd.DataFrame] = None,
-    df_calendar: Optional[pd.DataFrame] = None,
+    df_stations: pd.DataFrame | None = None,
+    df_calendar: pd.DataFrame | None = None,
     frecuencia_minutos: int = 10,
     timestamp_col: str = "timestamp",
     station_id_col: str = "station_id",

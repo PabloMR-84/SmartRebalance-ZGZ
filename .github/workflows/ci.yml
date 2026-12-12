@@ -1,0 +1,70 @@
+name: CI - MLOps Quality Gates
+
+on:
+  push:
+    branches: ["main", "develop"]
+  pull_request:
+    branches: ["main", "develop"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  quality-gates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Instalar dependencias de producción y desarrollo
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[app,dev]"
+
+      - name: Lint de código (Ruff)
+        run: ruff check src/ tests/ scripts/
+
+      - name: Escaneo de secretos (detect-secrets)
+        run: |
+          detect-secrets scan --exclude-files '(\.ipynb|requirements\.txt|README\.md|data[/\\]|models[/\\])' > .secrets.baseline
+          python -c "import json, sys; r = json.load(open('.secrets.baseline'))['results']; sys.exit(1 if r else 0)"
+
+      - name: Auditoría de seguridad de dependencias (pip-audit)
+        run: pip-audit --progress-spinner off --skip-editable
+
+      - name: Tests unitarios, contratos, observabilidad y cobertura (>= 50%)
+        run: pytest --cov=src --cov-fail-under=50 -v
+
+      - name: Smoke test mínimo de entrenamiento (MLOps)
+        run: |
+          python -c "
+          import pandas as pd, numpy as np
+          from modeling.features import build_feature_matrix, get_features_for_horizon
+          import lightgbm as lgb
+          ts = pd.date_range('2026-11-01', periods=24, freq='10min', tz='Europe/Madrid')
+          df = pd.DataFrame({
+              'station_id': [1]*24, 'timestamp': ts, 'hour': ts.hour,
+              'day_type_effective': ['WEEKDAY']*24, 'is_holiday': [0]*24,
+              'bikes_available': np.linspace(5, 15, 24).astype(int),
+              'anchors_free': np.linspace(15, 5, 24).astype(int),
+              'capacity': [20]*24, 'disabled_units': [0]*24,
+              'occupancy_pct': np.linspace(0.25, 0.75, 24),
+              'latitude': [41.65]*24, 'longitude': [-0.88]*24,
+          })
+          feat = build_feature_matrix(df, horizons=[1])
+          X = feat[get_features_for_horizon(1)]
+          y = feat['occupancy_pct']
+          model = lgb.LGBMRegressor(n_estimators=5, verbose=-1)
+          model.fit(X, y)
+          assert len(model.predict(X)) == 24
+          print('[OK] Smoke test de entrenamiento superado.')
+          "

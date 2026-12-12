@@ -14,7 +14,7 @@ import argparse
 import json
 import logging
 import shutil
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -163,7 +163,7 @@ def _archive_and_promote(
         if p.exists()
     ]
     if existing_files:
-        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
         backup_dir = archive_dir / f"lgbm_v1_{stamp}"
         backup_dir.mkdir(parents=True, exist_ok=True)
         for src_file in existing_files:

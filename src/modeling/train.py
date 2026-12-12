@@ -11,13 +11,13 @@ de los ficheros Parquet usados en data/snapshots_train/<run_id>/.
 from __future__ import annotations
 
 import argparse
-from datetime import datetime, timezone
 import hashlib
 import json
 import logging
-from pathlib import Path
 import shutil
 import time
+from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 import joblib
@@ -430,7 +430,7 @@ def train_and_save_models(
             test_metrics["recall_full"],
         )
 
-    trained_at = datetime.now(timezone.utc)
+    trained_at = datetime.now(UTC)
     run_id = trained_at.strftime("%Y%m%dT%H%M%SZ")
 
     data_snapshot_dir: str | None = None

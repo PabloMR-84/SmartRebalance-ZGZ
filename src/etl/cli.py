@@ -9,7 +9,6 @@ Expone `run_etl_pipeline(...)` para ejecución programática desde otros scripts
 from __future__ import annotations
 
 import argparse
-from typing import Optional
 
 from etl.cleaning import (
     clean_historical_snapshots,
@@ -47,10 +46,10 @@ from etl.utils import (
 
 def run_etl_pipeline(
     auto_confirm: bool = False,
-    force_download: Optional[bool] = None,
-    sync_github: Optional[bool] = None,
+    force_download: bool | None = None,
+    sync_github: bool | None = None,
     remote_branch: str = "origin/main",
-    rebuild_routing_matrix: Optional[bool] = None,
+    rebuild_routing_matrix: bool | None = None,
     force_download_graph: bool = False,
 ) -> None:
     """Ejecuta el pipeline modular completo (Bronze -> Silver -> Gold)."""

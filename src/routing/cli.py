@@ -6,7 +6,7 @@ import argparse
 import logging
 from datetime import datetime
 from pathlib import Path
-from typing import Literal, Optional
+from typing import Literal
 from zoneinfo import ZoneInfo
 
 import pandas as pd
@@ -53,7 +53,7 @@ def _infer_regimen(tau: float) -> Literal["REACTIVO", "HIBRIDO", "PREDICTIVO"]:
     return "PREDICTIVO"
 
 
-def _extract_day_type_at_ts(df_predictions: pd.DataFrame, ts_real: pd.Timestamp) -> Optional[str]:
+def _extract_day_type_at_ts(df_predictions: pd.DataFrame, ts_real: pd.Timestamp) -> str | None:
     """Obtiene day_type_effective (incluye festivos de Zaragoza) desde predicciones si existe."""
     if "day_type_effective" not in df_predictions.columns:
         return None
@@ -184,13 +184,13 @@ def run_single_cycle(
     predictions_path: Path = DEFAULT_PREDICTIONS_PATH,
     dim_stations_path: Path = DEFAULT_DIM_STATIONS_PATH,
     distances_path: Path = DEFAULT_DISTANCES_PATH,
-    graph_path: Optional[Path] = DEFAULT_GRAPH_PATH,
-    metadata_path: Optional[Path] = DEFAULT_METADATA_PATH,
+    graph_path: Path | None = DEFAULT_GRAPH_PATH,
+    metadata_path: Path | None = DEFAULT_METADATA_PATH,
     output_dir: Path = ROUTES_OUTPUT_DIR,
     start_mode: Literal["depot", "fleet_state", "virtual"] = "depot",
-    fleet_state_in: Optional[Path] = None,
+    fleet_state_in: Path | None = None,
     return_to_base: bool = False,
-    tau_mode_override: Optional[float] = None,
+    tau_mode_override: float | None = None,
     horizonte_override: str = "+1h/+2h",
     contexto_extra: str = "Sin incidencias especiales reportadas en Zaragoza.",
     max_route_min: int = MAX_ROUTE_DURATION_MIN,

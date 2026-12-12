@@ -23,9 +23,9 @@ import logging
 import shutil
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 import pandas as pd
 
@@ -79,7 +79,7 @@ def clean_output_directory(output_dir: Path, auto_confirm: bool = False) -> None
     logger.info("Limpieza completada en '%s' (%d elementos eliminados).", output_dir, deleted)
 
 
-def resolve_history_log_path(output_dir: Path, custom_log_path: Optional[Path] = None) -> Path:
+def resolve_history_log_path(output_dir: Path, custom_log_path: Path | None = None) -> Path:
     """Usa logs/fleet_history.jsonl en producción y un log aislado en carpetas de test."""
     if custom_log_path is not None:
         return custom_log_path
@@ -90,7 +90,7 @@ def resolve_history_log_path(output_dir: Path, custom_log_path: Optional[Path] =
 
 def resolve_target_timestamp(
     predictions_path: Path,
-    explicit_timestamp: Optional[str] = None,
+    explicit_timestamp: str | None = None,
 ) -> str:
     """Devuelve el timestamp explícito o la captura más reciente disponible en predicciones."""
     if explicit_timestamp:
@@ -109,7 +109,7 @@ def append_fleet_history_log(
     plan: RoutePlan,
     output_dir: Path,
     trigger_type: str = "FLEET_BLOCK",
-    incident_reason: Optional[str] = None,
+    incident_reason: str | None = None,
 ) -> Path:
     """Registra el despacho y la posición/carga final de cada furgoneta en formato JSONL."""
     log_path.parent.mkdir(parents=True, exist_ok=True)
@@ -138,7 +138,7 @@ def append_fleet_history_log(
         )
 
     record = {
-        "dispatched_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "dispatched_at_utc": datetime.now(UTC).isoformat(timespec="seconds"),
         "plan_id": plan.plan_id,
         "timestamp_objetivo": plan.timestamp_objetivo,
         "trigger_type": trigger_type,
@@ -166,7 +166,7 @@ def run_dispatch_cycle(
     auto_confirm: bool = False,
     reset_depot: bool = False,
     return_to_base: bool = False,
-    history_log: Optional[Path] = None,
+    history_log: Path | None = None,
     skip_etl: bool = False,
     skip_sync: bool = False,
     refresh_apis: bool = False,
@@ -174,8 +174,8 @@ def run_dispatch_cycle(
     skip_predict: bool = False,
     last_hours: int = 72,
     model_dir: Path = ROOT_DIR / "models" / "lgbm_v1",
-    timestamp_iso: Optional[str] = None,
-    tau_mode_override: Optional[float] = None,
+    timestamp_iso: str | None = None,
+    tau_mode_override: float | None = None,
     horizonte_override: str = "+1h/+2h",
     contexto_extra: str = "Sin incidencias especiales reportadas en Zaragoza.",
     max_route_min: int = MAX_ROUTE_DURATION_MIN,
@@ -184,7 +184,7 @@ def run_dispatch_cycle(
     use_shift_schedule: bool = True,
     enable_cascade: bool = True,
     trigger_type: str = "FLEET_BLOCK",
-    incident_reason: Optional[str] = None,
+    incident_reason: str | None = None,
 ) -> RoutePlan:
     """Ejecuta un ciclo operativo completo de despacho de flota en bloque."""
     t_global = time.time()

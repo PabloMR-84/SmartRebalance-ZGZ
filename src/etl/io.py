@@ -10,31 +10,30 @@ preserva metadatos temporales de raíz, reporta estaciones sin patrones en la
 API, carga parquets históricos y guarda capas Silver y Gold.
 """
 
-from typing import Any, Dict, List, Optional
-from pathlib import Path
-from io import StringIO
 import json
 import shutil
 import subprocess
 import sys
+from io import StringIO
+from pathlib import Path
+from typing import Any
 
 import osmnx as ox
 import pandas as pd
 import requests
 
 from etl.config import (
-    ROOT_DIR,
-    HEADERS,
     BASE_URL,
-    RAW_DIR,
-    HISTORICAL_RAW_DIR,
-    SILVER_DIR,
     GOLD_DIR,
+    HEADERS,
+    HISTORICAL_RAW_DIR,
+    RAW_DIR,
     ROAD_NETWORK_PLACE,
-    ROAD_NETWORK_TYPE,
     ROAD_NETWORK_RAW_FILENAME,
+    ROAD_NETWORK_TYPE,
+    ROOT_DIR,
+    SILVER_DIR,
 )
-
 
 RAW_FILES_MAP = {
     "stations": "stations_raw.json",
@@ -56,7 +55,7 @@ ROUTING_CACHE_FILES = [
 
 def confirm_and_reset_output_dirs(
     auto_confirm: bool = False,
-    preserve_files: Optional[List[str]] = None,
+    preserve_files: list[str] | None = None,
 ) -> None:
     """
     Solicita confirmación al usuario antes de iniciar el pipeline, advirtiendo
@@ -113,7 +112,7 @@ def confirm_and_reset_output_dirs(
     )
 
 
-def resolve_download_mode(force_download: Optional[bool] = None) -> bool:
+def resolve_download_mode(force_download: bool | None = None) -> bool:
     """
     Comprueba la existencia de archivos descargados en data/raw/.
     - Si force_download es pasado explícitamente (True/False), lo respeta.
@@ -145,7 +144,7 @@ def resolve_download_mode(force_download: Optional[bool] = None) -> bool:
         return False
 
 
-def resolve_routing_matrix_mode(rebuild_routing_matrix: Optional[bool] = None) -> bool:
+def resolve_routing_matrix_mode(rebuild_routing_matrix: bool | None = None) -> bool:
     """
     Determina si debe calcularse la matriz viaria Origen-Destino
     (dim_station_distances.parquet) mediante Dijkstra sobre el grafo OSMnx.
@@ -179,7 +178,7 @@ def resolve_routing_matrix_mode(rebuild_routing_matrix: Optional[bool] = None) -
 
 
 def sync_historical_from_github(
-    sync_github: Optional[bool] = None,
+    sync_github: bool | None = None,
     remote_branch: str = "origin/main",
 ) -> None:
     """
@@ -227,7 +226,7 @@ def sync_historical_from_github(
 
 
 def _propagate_root_temporal_metadata(
-    df: pd.DataFrame, payload: Dict, fallback_timestamp: Optional[str] = None
+    df: pd.DataFrame, payload: dict, fallback_timestamp: str | None = None
 ) -> pd.DataFrame:
     """
     Propaga metadatos temporales de la raíz de la respuesta JSON (generatedAt,
@@ -261,7 +260,7 @@ def get_stations_raw(replace_file: bool = False) -> pd.DataFrame:
     file_path = RAW_DIR / RAW_FILES_MAP["stations"]
 
     if file_path.exists() and not replace_file:
-        with open(file_path, "r", encoding="utf-8") as f:
+        with open(file_path, encoding="utf-8") as f:
             data = json.load(f)
     else:
         res = requests.get(f"{BASE_URL}/stations", headers=HEADERS, timeout=20)
@@ -282,7 +281,7 @@ def get_rebalancing_raw(replace_file: bool = False) -> pd.DataFrame:
     file_path = RAW_DIR / RAW_FILES_MAP["rebalancing"]
 
     if file_path.exists() and not replace_file:
-        with open(file_path, "r", encoding="utf-8") as f:
+        with open(file_path, encoding="utf-8") as f:
             data = json.load(f)
     else:
         res = requests.get(
@@ -311,7 +310,7 @@ def get_rankings_raw(limit: int = 1000, replace_file: bool = False) -> pd.DataFr
     file_path = RAW_DIR / RAW_FILES_MAP["rankings"]
 
     if file_path.exists() and not replace_file:
-        with open(file_path, "r", encoding="utf-8") as f:
+        with open(file_path, encoding="utf-8") as f:
             data = json.load(f)
     else:
         res = requests.get(
@@ -333,7 +332,7 @@ def get_rankings_raw(limit: int = 1000, replace_file: bool = False) -> pd.DataFr
 
 
 def get_patterns_raw(
-    station_ids: List[int], limit_stations: Optional[int] = None, replace_file: bool = False
+    station_ids: list[int], limit_stations: int | None = None, replace_file: bool = False
 ) -> pd.DataFrame:
     """
     Obtiene patrones horarios iterando sobre la lista de station_ids,
@@ -342,7 +341,7 @@ def get_patterns_raw(
     file_path = RAW_DIR / RAW_FILES_MAP["patterns"]
 
     if file_path.exists() and not replace_file:
-        with open(file_path, "r", encoding="utf-8") as f:
+        with open(file_path, encoding="utf-8") as f:
             raw_loaded = json.load(f)
 
         file_mtime_iso = pd.Timestamp(file_path.stat().st_mtime, unit="s", tz="Europe/Madrid").isoformat()
@@ -357,7 +356,7 @@ def get_patterns_raw(
         return df
 
     all_patterns = []
-    empty_pattern_stations: List[int] = []
+    empty_pattern_stations: list[int] = []
     ids_to_fetch = station_ids[:limit_stations] if limit_stations else station_ids
     fetch_ts_iso = pd.Timestamp.now(tz="Europe/Madrid").isoformat()
 
@@ -456,9 +455,9 @@ def get_road_network_raw(replace_file: bool = False) -> Any:
 
 
 def fetch_all_raw_data(
-    limit_patterns_stations: Optional[int] = None,
-    force_download: Optional[bool] = None,
-) -> Dict[str, pd.DataFrame]:
+    limit_patterns_stations: int | None = None,
+    force_download: bool | None = None,
+) -> dict[str, pd.DataFrame]:
     """
     Orquestador de extracción Bronze:
     1. Resuelve en bloque si se reutiliza o reemplaza la descarga.
@@ -496,7 +495,7 @@ def fetch_all_raw_data(
     }
 
 
-def load_historical_parquets(custom_dir: Optional[Path] = None) -> pd.DataFrame:
+def load_historical_parquets(custom_dir: Path | None = None) -> pd.DataFrame:
     """
     Carga de archivos .parquet históricos locales.
     """

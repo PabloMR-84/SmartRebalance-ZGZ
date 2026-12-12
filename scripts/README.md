@@ -1,20 +1,21 @@
 # ⚙️ Orquestadores y Ejecución de Pipelines (`scripts/`)
 
-Este directorio contiene los puntos de entrada ejecutables (wrappers ligeros sobre `src/`) para lanzar de forma repetible y desacoplada los seis flujos principales de **SmartRebalance ZGZ**: preparación de datos (ETL), entrenamiento base, reentrenamiento con promoción *Champion vs. Challenger*, inferencia *batch*, optimización de rutas y despacho operativo completo *end-to-end*.
+Este directorio contiene los puntos de entrada ejecutables (*wrappers* ligeros sobre `src/`) para lanzar de forma repetible y desacoplada los siete flujos principales de **SmartRebalance ZGZ**: preparación de datos (ETL), entrenamiento base, reentrenamiento con promoción *Champion vs. Challenger*, inferencia *batch*, optimización de rutas, despacho operativo completo *end-to-end* y generación del paquete del Modo Demo.
 
-> **Requisito previo:** Todos los comandos deben ejecutarse desde la **raíz del repositorio (`TFM/`)** con el entorno virtual `.venv` activado y el paquete local registrado (`pip install -e .`).
+> **Requisito previo:** Todos los comandos deben ejecutarse desde la **raíz del repositorio (`TFM/`)** con el entorno virtual `.venv` activado y el paquete local registrado (`pip install -e ".[app,dev]"`). También pueden lanzarse dentro del contenedor *batch* mediante `docker compose --profile batch run --rm pipeline <comando-cli>`.
 
 ## 🗂️ Scripts Disponibles
 
 ```text
 scripts/
-├── main_BBDD.py       # Pipeline ETL completo (Bronze -> Silver -> Gold) vía src/etl/cli.py
-├── train_model.py     # Entrenamiento LightGBM multi-horizonte, calibración y trazabilidad SHA-256
-├── retrain_model.py   # Reentrenamiento E2E (ETL -> Staging) y promoción Champion vs. Challenger
-├── predict_model.py   # Inferencia batch desacoplada y banderas de alerta sobre data/gold/
-├── plan_routes.py     # Optimización CVRPPD (OR-Tools) para un ciclo de flota
-├── run_dispatch.py    # Orquestador operativo end-to-end en bloque (ETL -> Predict -> LLM -> Rutas)
-└── README.md          # Guía de ejecución, casos de uso y referencia de parámetros CLI
+├── main_BBDD.py         # Pipeline ETL completo (Bronze -> Silver -> Gold) vía src/etl/cli.py
+├── train_model.py       # Entrenamiento LightGBM multi-horizonte, calibración y trazabilidad SHA-256
+├── retrain_model.py     # Reentrenamiento E2E (ETL -> Staging) y promoción Champion vs. Challenger
+├── predict_model.py     # Inferencia batch desacoplada y banderas de alerta sobre data/gold/
+├── plan_routes.py       # Optimización CVRPPD (OR-Tools) para un ciclo de flota
+├── run_dispatch.py      # Orquestador operativo end-to-end en bloque (ETL -> Predict -> LLM -> Rutas)
+├── build_demo_pack.py   # Generador reproducible de las 12 simulaciones del Modo Demo (data/demo/)
+└── README.md            # Guía de ejecución, casos de uso y referencia de parámetros CLI
 ```
 
 ---
@@ -153,10 +154,10 @@ python scripts/plan_routes.py --full-fleet --no-cascade --tau-mode 0.60
 smartrebalance-route --tau-mode 0.60
 ```
 
-### Artefactos generados (`data/routes/`)
-* `route_<YYYYMMDD_HHMM>_<id>.json`: Plan completo (`RoutePlan` en JSON) con KPIs, $\tau_{\text{mode}}$ y paradas por furgoneta.
-* `fleet_state.json`: Posición y carga remanente de las 6 furgonetas (activas + reserva/taller) para encadenar ciclos.
-* `route_<YYYYMMDD_HHMM>_<id>.html`: Mapa interactivo **Folium** (capas **Mapa Claro Esri** y **Callejero IGN España**, sin API key) *(se omite con `--no-map`)*.
+### Artefactos generados (`data/routes/YYYY-MM-DD/` y `data/routes/`)
+* `YYYY-MM-DD/route_<YYYYMMDD_HHMM>_<id>.json`: Plan completo (`RoutePlan` en JSON) con KPIs, $\tau_{\text{mode}}$ y paradas por furgoneta.
+* `YYYY-MM-DD/route_<YYYYMMDD_HHMM>_<id>.html`: Mapa interactivo **Folium** (capas **Mapa Claro Esri** y **Callejero IGN España**, sin API key) *(se omite con `--no-map`)*.
+* `fleet_state.json`: Posición y carga remanente de las 6 furgonetas (activas + reserva/taller) en la raíz de `--output-dir` para encadenar ciclos.
 
 ### Argumentos opcionales
 | Argumento | Descripción | Valor por defecto |
@@ -262,3 +263,13 @@ python scripts/run_dispatch.py --clean-output
 | `--max-route-min` | Techo máximo en minutos de ruta operativa entre paradas | `90` |
 | `--time-limit-sec` | Tiempo máximo de cómputo de OR-Tools en segundos | `15` |
 | `--no-map` | Desactiva la generación del mapa interactivo HTML de Folium | Desactivado |
+
+---
+
+## ▶️ 7. Generación del Paquete de Demostración (`build_demo_pack.py`)
+
+Genera de forma reproducible el paquete autocontenido `data/demo/` con **12 simulaciones reales** (`2 días × 6 franjas horarias`: viernes laborable `2026-12-04` y martes festivo `2026-12-08`, incluyendo cambios de turno, encadenamiento de flota, 2 incidencias urbanas, `manifest.json` y `demo_agent_decisions.jsonl`), respaldando y restaurando automáticamente `logs/agent_decisions.jsonl` para no contaminar producción:
+
+```bash
+python scripts/build_demo_pack.py
+```

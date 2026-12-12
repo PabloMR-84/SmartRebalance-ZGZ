@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 import logging
 from pathlib import Path
-from typing import Optional
 
 import numpy as np
 import pandas as pd
@@ -42,7 +41,7 @@ HORIZON_WEIGHT_MAP: dict[str, dict[int, float]] = {
 
 
 def load_saturation_thresholds(
-    metadata_path: Optional[Path] = DEFAULT_METADATA_PATH,
+    metadata_path: Path | None = DEFAULT_METADATA_PATH,
 ) -> dict[int, float]:
     """Carga los umbrales calibrados desde metadata.json o usa los de respaldo."""
     thresholds = dict(SATURATION_ALERT_THRESHOLDS)
@@ -143,7 +142,7 @@ def build_station_demands(
     timestamp_iso: str,
     tau_mode: float,
     horizonte_prioritario: str = "+1h/+2h",
-    metadata_path: Optional[Path] = DEFAULT_METADATA_PATH,
+    metadata_path: Path | None = DEFAULT_METADATA_PATH,
     min_bikes_move: int = MIN_BIKES_MOVE,
     num_active_vehicles: int = NUM_VEHICLES,
     enable_cascade: bool = True,

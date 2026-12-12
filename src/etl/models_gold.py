@@ -37,7 +37,8 @@ ESPECIFICACIÓN DEL OBJETIVO PREDICTIVO, HORIZONTE Y MATRIZ DE VARIABLES
 ==============================================================================
 """
 
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any
+
 import networkx as nx
 import numpy as np
 import osmnx as ox
@@ -182,7 +183,7 @@ def build_dim_station_distances(
     node_ids = stations_df["osm_node_id"].astype(int).tolist()
     unique_nodes = sorted(set(node_ids))
 
-    pair_metrics: Dict[Tuple[int, int], Tuple[float, float]] = {}
+    pair_metrics: dict[tuple[int, int], tuple[float, float]] = {}
 
     for src_node in unique_nodes:
         dists_sec, paths = nx.single_source_dijkstra(
@@ -246,9 +247,9 @@ def build_dim_station_distances(
     return df_distances
 
 
-def fetch_public_holidays(years: List[int]) -> Set[str]:
+def fetch_public_holidays(years: list[int]) -> set[str]:
     """Obtiene los festivos nacionales y de Aragón (ES-AR) desde Nager.Date."""
-    holiday_dates: Set[str] = set()
+    holiday_dates: set[str] = set()
 
     for yr in years:
         try:
@@ -266,9 +267,9 @@ def fetch_public_holidays(years: List[int]) -> Set[str]:
 
 
 def generate_recurring_holidays(
-    years: List[int],
-    custom_md_list: Optional[List[Tuple[int, int]]] = None,
-) -> Set[str]:
+    years: list[int],
+    custom_md_list: list[tuple[int, int]] | None = None,
+) -> set[str]:
     """Genera fechas YYYY-MM-DD para festivos fijos nacionales y locales de Zaragoza."""
     if custom_md_list is None:
         custom_md_list = [
@@ -282,7 +283,7 @@ def generate_recurring_holidays(
             (12, 31),  # Nochevieja
         ]
 
-    generated_dates: Set[str] = set()
+    generated_dates: set[str] = set()
     for yr in years:
         for month, day in custom_md_list:
             generated_dates.add(f"{yr:04d}-{month:02d}-{day:02d}")
@@ -292,8 +293,8 @@ def generate_recurring_holidays(
 
 def build_dim_calendar(
     df_snapshots: pd.DataFrame,
-    df_history_silver: Optional[pd.DataFrame] = None,
-    custom_local_holidays_md: Optional[List[Tuple[int, int]]] = None,
+    df_history_silver: pd.DataFrame | None = None,
+    custom_local_holidays_md: list[tuple[int, int]] | None = None,
 ) -> pd.DataFrame:
     """
     Construye Dim_Calendar homogeneizando todas las fechas en Europe/Madrid.
@@ -481,8 +482,8 @@ def build_gold_dataset(
     df_calendar: pd.DataFrame,
     df_stations_gold: pd.DataFrame,
     df_patterns_gold: pd.DataFrame,
-    df_rankings_silver: Optional[pd.DataFrame] = None,
-    df_history_silver: Optional[pd.DataFrame] = None,
+    df_rankings_silver: pd.DataFrame | None = None,
+    df_history_silver: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """
     Unifica las dimensiones y la tabla de hechos en el dataset Gold final (df_gold):

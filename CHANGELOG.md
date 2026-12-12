@@ -8,6 +8,25 @@ y este proyecto adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+
+## [0.7.0] - 2026-12-12
+
+### Added
+- **Contenerización y despliegue reproducible (`Dockerfile`, `docker-compose.yml`, `.dockerignore`):** Empaquetado de la aplicación en imagen `python:3.11-slim` con `libgomp1` para LightGBM y `HEALTHCHECK` nativo sobre `/_stcore/health`, orquestado con dos servicios (`app` en puerto `8501` y `pipeline` bajo perfil `batch`) y volúmenes persistentes para `data/`, `models/` y `logs/`.
+- **Pipeline de CI/CD con Quality Gates (`.github/workflows/ci.yml`):** Nuevo flujo en GitHub Actions sobre `develop` y `main` con 5 compuertas automáticas: análisis estático (`ruff`), escaneo de secretos (`detect-secrets`), auditoría de vulnerabilidades en dependencias (`pip-audit`), suite de tests con cobertura mínima del `50 %` (`pytest-cov`) y *smoke test* mínimo de entrenamiento LightGBM.
+- **Observabilidad y detección de *drift* (`src/modeling/monitoring.py`):** Módulo de monitorización con registro estructurado en JSON/JSONL, cálculo de *Population Stability Index* (`compute_psi`) y sistema de alertas por umbral (`evaluate_drift_alert`) frente a *baseline*.
+- **Suite de pruebas automatizadas (`tests/test_mlops_suite.py`, `tests/test_etl_and_routing.py`, `tests/README.md`):** Batería ejecutable 100 % *offline* (7 tests, **61,64 %** de cobertura global sobre `src/`) que valida esquemas y rangos físicos, trazabilidad SHA-256, pipeline ETL Medallón, *smoke test* de entrenamiento e inferencia *batch*, contratos Pydantic y latencia, alertas de *drift*, *fallback* LLMOps y optimizador CVRPPD con OR-Tools y Folium.
+- **Auditoría de madurez MLOps (`docs/auditoria_mlops.md`):** Documento técnico de trazabilidad y verificación de cumplimiento frente a los criterios de madurez MLOps/LLMOps.
+
+### Changed
+- **Estandarización de código, tipado moderno y linting (`src/`, `scripts/`, `pyproject.toml`):** Incorporación del grupo de dependencias opcionales `[dev]` (`pytest`, `pytest-cov`, `ruff`, `pip-audit`, `detect-secrets`), configuración de `[tool.pytest.ini_options]` y `[tool.ruff.lint]` (`select = ["E", "F", "I", "UP"]`), ordenación de imports, migración a sintaxis moderna (`X | None`, `datetime.UTC`), exportación completa de `routing.shifts` en `src/routing/__init__.py` y limpieza de imports/sentencias en `scripts/build_demo_pack.py` y `src/routing/export.py` (0 errores en `ruff`).
+- **Actualización de dependencias y empaquetado (`pyproject.toml`, `requirements.txt`):** Bump a versión `0.7.0` y sincronización de dependencias verificadas sin vulnerabilidades conocidas mediante `pip-audit`.
+- **Sincronización de documentación modular (`README.md`, `models/README.md`, `scripts/README.md`, `src/README.md`, `tests/README.md`):** Incorporación de arquitectura desplegada, guía de ejecución con Docker Compose, comandos de Quality Gates, firma de autoría y documentación de los nuevos módulos de monitorización y pruebas.
+
+### Fixed
+- **Márgenes y legibilidad de ejes en gráficos de flota (`app/views/fleet_view.py`):** Ajuste de alturas, márgenes (`l=56`, `b=52`), `title_standoff=10` y `automargin=True` en `fig_time` y `fig_load` para evitar solapamientos entre títulos y etiquetas de ejes.
+
+
 ## [0.6.5] - 2026-12-10
 
 ### Added

@@ -6,7 +6,6 @@ import logging
 import math
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
 
 import networkx as nx
 import numpy as np
@@ -139,7 +138,7 @@ def _compute_depot_vectors_osmnx(
 def load_road_network(
     distances_path: Path,
     dim_stations_path: Path,
-    graph_path: Optional[Path] = None,
+    graph_path: Path | None = None,
     depot_lat: float = DEPOT_LAT,
     depot_lon: float = DEPOT_LON,
     speed_factor: float = URBAN_SPEED_FACTOR,

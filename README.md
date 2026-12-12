@@ -1,42 +1,63 @@
 # TFM_DataScience — SmartRebalance ZGZ
 
-**SmartRebalance ZGZ** es un sistema analítico, predictivo y prescriptivo para la gestión proactiva de la red de bicicletas públicas **Bizi Zaragoza** (276 estaciones). El proyecto integra un pipeline de datos con arquitectura Medallón (*Bronze -> Silver -> Gold*) y red viaria real (OSMnx), modelos de Machine Learning multi-horizonte (`+1h`, `+2h` y `+3h`) con trazabilidad SHA-256 y calibración dinámica de umbrales de saturación, un agente LLM autónomo para regular el parámetro operativo $\tau_{\text{mode}}$, un motor prescriptivo de optimización de rutas **CVRPPD** en **Google OR-Tools** (política adaptativa en cascada de 3 niveles y calendario de turnos continuos de 8 horas sin turnos partidos), un orquestador operativo *end-to-end* para el despacho en bloque de la flota (hasta 6 furgonetas de 22 plazas en operación 24 horas) y un **panel operativo interactivo en Streamlit** con acceso separado por roles (**Operario**, **Administrador** y **Modo Demo**), tema claro/oscuro corporativo Bizi Zaragoza, cuadrante semanal de plantilla y mapas calle a calle.
+**SmartRebalance ZGZ** es un sistema analítico, predictivo y prescriptivo para la gestión proactiva de la red de bicicletas públicas **Bizi Zaragoza** (276 estaciones), diseñado para **jefes de turno y operarios de logística urbana**. El proyecto resuelve el desabastecimiento y la saturación de estaciones integrando:
+
+1. **Pipeline ETL con arquitectura Medallón** (*Bronze → Silver → Gold*) y red viaria real de Zaragoza (OSMnx + Dijkstra).
+2. **Modelado predictivo LightGBM multi-horizonte (`+1h`, `+2h` y `+3h`)** con trazabilidad **SHA-256**, calibración dinámica de umbrales de saturación en Validación y gobierno **Champion vs. Challenger**.
+3. **Observabilidad y detección de *drift*** (`PSI` y degradación de `MAE`) frente a *baseline* con logging estructurado en JSON.
+4. **Agente LLM autónomo (`LangGraph` + Google Gemini)** para regular el parámetro operativo $\tau_{\text{mode}} \in [0, 1]$, cubriendo el punto ciego meteorológico de LightGBM, con *fallback* determinista y trazabilidad LLMOps.
+5. **Motor prescriptivo de optimización de rutas CVRPPD (`Google OR-Tools`)** con política adaptativa en cascada de 3 niveles y calendario de turnos continuos de 8 horas (hasta 6 furgonetas de 22 plazas en operación 24 horas).
+6. **Orquestador operativo *end-to-end*** para el despacho en bloque de la flota y **panel operativo interactivo en Streamlit** con acceso separado por roles (**Operario**, **Administrador** y **Modo Demo**), tema claro/oscuro corporativo Bizi Zaragoza, cuadrante semanal de plantilla y mapas calle a calle.
+
+---
+
+## Arquitectura Desplegada y Tipo de Inferencia
+
+* **Tipo de inferencia:** **Batch** (ejecutada bajo demanda o por ciclo operativo de 90 minutos mediante `smartrebalance-predict` / `smartrebalance-dispatch`, exportando predicciones tipadas y alertas calibradas en `data/predictions/predictions_lgbm.parquet`).
+* **Servicios y entorno de ejecución:**
+  * **Ingesta automatizada (Cloud / GitHub Actions):** `.github/workflows/extract.yml` ejecuta `extract.py` cada 10 minutos y consolida las capturas diarias en `data/raw/historical/*.parquet`.
+  * **CI/CD con *Quality Gates* (GitHub Actions):** `.github/workflows/ci.yml` valida en cada *push/PR* sobre `develop` y `main`: *lint* (`ruff`), escaneo de secretos (`detect-secrets`), auditoría de dependencias (`pip-audit`), suite `pytest` con cobertura `>= 50 %` y *smoke test* de entrenamiento.
+  * **Panel web y pipelines (Local o Docker Compose):** Contenedor `app` (Streamlit en el puerto `8501` con `HEALTHCHECK` en `/_stcore/health`) y contenedor `pipeline` (perfil `batch` para ETL, entrenamiento, reentrenamiento, inferencia y despacho).
 
 ---
 
 ## Estructura del Proyecto
 
-El repositorio sigue una arquitectura modular estándar (*src-layout*) que separa la ingesta, la lógica empaquetada, los scripts ejecutables, el frontal web, los artefactos entrenados y la experimentación. Cada carpeta principal incluye su propio `README.md` con el detalle técnico de su contenido:
+El repositorio sigue una arquitectura modular estándar (*src-layout*) que separa la ingesta, la lógica empaquetada, los scripts ejecutables, el frontal web, los tests, los artefactos entrenados y la experimentación. Cada carpeta principal incluye su propio `README.md` con el detalle técnico de su contenido:
 
 ```text
 TFM/
-├── .github/workflows/    # Automatización de captura periódica cada 10 min (GitHub Actions)
+├── .github/workflows/    # extract.yml (ingesta cada 10 min) y ci.yml (Quality Gates MLOps)
 ├── .streamlit/           # Tema visual Bizi (config.toml) y secretos locales (secrets.toml, ignorado en Git)
 ├── app/                  # Frontal operativo en Streamlit (Operario, Admin, Modo Demo, tema claro/oscuro, views/)
 ├── assets/               # Imágenes y recursos visuales para la documentación
 ├── data/                 # Capas Medallón (raw, silver, gold), plantilla (fleet/), demo/, predicciones y rutas
-├── docs/                 # Documentación técnica y memoria de entregas del TFM
+├── docs/                 # Documentación técnica, memoria de entregas y auditoría MLOps
 ├── logs/                 # Trazabilidad JSONL: LLMOps (agent_decisions) y flota (fleet_history)
-├── models/               # Modelos entrenados (locales) y metadatos versionados (metadata.json + SHA-256)
+├── models/               # Modelos entrenados (locales) y metadatos versionados (metadata.json, training_history.jsonl)
 ├── notebooks/            # Cuadernos de experimentación, evaluación, SHAP, agente LLM y rutas
-├── scripts/              # Orquestadores ejecutables (ETL, train, predict, route, dispatch y build_demo_pack)
+├── scripts/              # Orquestadores ejecutables (ETL, train, retrain, predict, route, dispatch y build_demo_pack)
 ├── src/                  # Código fuente empaquetado (etl/, modeling/, agent/, routing/, orchestration/)
+├── tests/                # Suite de tests ejecutables (datos, ETL, routing, contrato, latencia, drift, LLMOps y smoke test)
+├── Dockerfile            # Imagen reproducible con HEALTHCHECK para Streamlit y pipelines CLI
+├── docker-compose.yml    # Despliegue multi-servicio (app + pipeline batch)
+├── .dockerignore         # Exclusiones del contexto de compilación Docker
 ├── .env                  # Variables de entorno locales (BIZI_API_KEY, GEMINI_API_KEY, ADMIN_PASSWORD)
 ├── .gitignore            # Exclusiones de control de versiones (binarios, datos vivos, caché, logs)
 ├── CHANGELOG.md          # Registro cronológico de versiones y cambios
-├── CONTRIBUTING.md       # Guía y convenciones de contribución al repositorio
+├── CONTRIBUTING.md       # Guía, flujo de ramas y convenciones de contribución al repositorio
 ├── extract.py            # Script ligero de captura automatizada (GitHub Actions)
-├── LICENSE               # Licencia del repositorio
-├── pyproject.toml        # Empaquetado, dependencias y entry points CLI
-├── README.md             # Documentación general, instalación y puesta en marcha
-└── requirements.txt      # Listado de dependencias del entorno
+├── LICENSE               # Licencia MIT del repositorio
+├── pyproject.toml        # Empaquetado, dependencias, entry points CLI y configuración de pytest/ruff
+├── README.md             # Documentación general, instalación, Docker y puesta en marcha
+└── requirements.txt      # Listado de dependencias con versiones fijadas
 ```
 
-> **Documentación detallada por módulo:** Consulta los `README.md` específicos dentro de `app/`, `data/`, `notebooks/`, `scripts/`, `src/` y `models/` para ver esquemas de datos, matriz de turnos de 8 horas, política en cascada, contratos de entrada/salida y referencia completa de comandos CLI.
+> **Documentación detallada por módulo:** Consulta los `README.md` específicos dentro de `app/`, `data/`, `notebooks/`, `scripts/`, `src/`, `tests/` y `models/` (*Model Card*) para ver esquemas de datos, matriz de turnos de 8 horas, política en cascada, contratos de entrada/salida, suite de pruebas y referencia completa de comandos CLI.
 
 ---
 
-## Requisitos e Instalación
+## Requisitos e Instalación Local
 
 ### 1. Requisitos previos
 
@@ -59,17 +80,39 @@ source .venv/Scripts/activate
 # En Linux / macOS:
 # source .venv/bin/activate
 
-# 3. Instalar el paquete local y sus dependencias de producción en modo editable
-pip install -e .
-
-# 4. Instalar dependencias del panel operativo web (Streamlit + Plotly)
-pip install -e ".[app]"
+# 3. Instalar el paquete local, panel web (Streamlit + Plotly) y herramientas de test/CI
+pip install -e ".[app,dev]"
 
 # (Opcional) Instalar también dependencias para ejecutar los notebooks (Optuna, SHAP, XGBoost, gráficos)
-pip install -e ".[app,notebooks]"
+pip install -e ".[app,dev,notebooks]"
 ```
 
-*(Como alternativa, también puedes instalar el entorno completo mediante `pip install -r requirements.txt` seguido de `pip install -e .`).*
+*(Como alternativa reproducible con versiones exactas fijadas, puedes ejecutar `pip install -r requirements.txt` seguido de `pip install -e .`).*
+
+---
+
+## Ejecución con Docker
+
+El repositorio incluye un `Dockerfile` (basado en `python:3.11-slim` con `libgomp1` para LightGBM y `HEALTHCHECK` nativo sobre `/_stcore/health`) y `docker-compose.yml` con dos servicios (`app` y `pipeline`):
+
+```bash
+# 1. Construir la imagen y levantar el panel operativo Streamlit en http://localhost:8501
+docker compose up --build -d app
+
+# 2. Verificar que el contenedor arranca en estado saludable (healthy)
+docker ps
+
+# 3. Ejecutar pasos del pipeline batch dentro del contenedor (perfil batch)
+docker compose --profile batch run --rm pipeline smartrebalance-predict --last-hours 72
+docker compose --profile batch run --rm pipeline smartrebalance-train
+docker compose --profile batch run --rm pipeline smartrebalance-retrain --skip-sync
+docker compose --profile batch run --rm pipeline smartrebalance-dispatch --skip-etl --tau-mode 0.60
+
+# 4. Detener y eliminar los contenedores
+docker compose down
+```
+
+Los volúmenes `./data`, `./models` y `./logs` se montan en `/app/` para conservar la persistencia de capas Medallón, modelos serializados, rutas y registros JSONL entre ejecuciones.
 
 ---
 
@@ -77,7 +120,7 @@ pip install -e ".[app,notebooks]"
 
 Todos los flujos están desacoplados y se ejecutan desde la raíz del proyecto (`TFM/`), tanto mediante `python scripts/...` como a través de sus *entry points* CLI o el panel web:
 
-### 1. Pipeline ETL (*Bronze -> Silver -> Gold*)
+### 1. Pipeline ETL (*Bronze → Silver → Gold*)
 Sincroniza el histórico, procesa las capas `data/silver/` y `data/gold/` y reutiliza la caché de la matriz viaria (`dim_station_distances.parquet`):
 ```bash
 python scripts/main_BBDD.py
@@ -93,8 +136,16 @@ python scripts/train_model.py
 smartrebalance-train
 ```
 
-### 3. Inferencia Batch (Predicciones y Alertas)
-Carga los modelos serializados y umbrales calibrados sin reentrenar y exporta las predicciones y banderas de alerta a `data/predictions/predictions_lgbm.parquet`:
+### 3. Reentrenamiento y Promoción *Champion vs. Challenger*
+Reconstruye Gold de forma desatendida, entrena un **Challenger** aislado en `models/lgbm_candidate/`, lo compara contra el **Champion** vigente sobre el mismo `df_test` reciente y lo promueve únicamente si supera el margen mínimo de mejora en MAE ponderado:
+```bash
+python scripts/retrain_model.py
+# o mediante CLI:
+smartrebalance-retrain
+```
+
+### 4. Inferencia Batch (Predicciones y Alertas)
+Carga los modelos serializados y umbrales calibrados sin reentrenar y exporta las predicciones continuas y banderas binarias de alerta a `data/predictions/predictions_lgbm.parquet`:
 ```bash
 # Ventana reciente por defecto (últimas 72 horas, recomendada para criticidad causal)
 python scripts/predict_model.py
@@ -103,7 +154,7 @@ python scripts/predict_model.py
 smartrebalance-predict --latest-only
 ```
 
-### 4. Optimización Prescriptiva de Rutas (Ciclo Único)
+### 5. Optimización Prescriptiva de Rutas (Ciclo Único)
 Consulta al agente LLM (`src/agent/`) para fijar $\tau_{\text{mode}}$ (o acepta `--tau-mode` manual), aplica los turnos continuos de 8 horas y la política en cascada de 3 niveles, y genera rutas JSON + mapa interactivo Folium (Esri/IGN) agrupados por día (`YYYY-MM-DD/`):
 ```bash
 python scripts/plan_routes.py
@@ -111,8 +162,8 @@ python scripts/plan_routes.py
 smartrebalance-route --tau-mode 0.60
 ```
 
-### 5. Despacho Operativo End-to-End en Bloque (v1)
-Orquestador principal que encadena en un solo comando **ETL rápido -> Inferencia LightGBM -> Agente LLM -> OR-Tools** y gestiona automáticamente el estado vivo de la flota (`fleet_state.json`) y su trazabilidad acumulativa (`fleet_history.jsonl`):
+### 6. Despacho Operativo End-to-End en Bloque (v1)
+Orquestador principal que encadena en un solo comando **ETL rápido → Inferencia LightGBM → Agente LLM → OR-Tools** y gestiona automáticamente el estado vivo de la flota (`fleet_state.json`) y su trazabilidad acumulativa (`fleet_history.jsonl`):
 ```bash
 # Operación normal en producción (data/routes/)
 python scripts/run_dispatch.py
@@ -123,13 +174,47 @@ smartrebalance-dispatch
 python scripts/run_dispatch.py --output-dir data/routes_test --clean-output
 ```
 
-### 6. Panel Operativo Interactivo (Streamlit)
+### 7. Panel Operativo Interactivo (Streamlit)
 Interfaz web con acceso separado por roles (**Operario** con PIN individual, **Administrador** con `ADMIN_PASSWORD` y **Modo Demo** sin credenciales sobre 12 simulaciones precalculadas en `data/demo/`), persistencia de sesión y pestañas ante recargas (`F5`), conmutador de tema claro/oscuro alineado con la paleta de **Bizi Zaragoza** y conexión directa a `src/orchestration/` y `src/routing/`:
 ```bash
 streamlit run app/streamlit_app.py
 ```
 
 > **Paquete del Modo Demo (`data/demo/`):** Para usar el Modo Demo sin necesidad de regenerar las simulaciones ni consumir cuota de API, descarga la carpeta `data/demo/` desde [Google Drive](https://drive.google.com/drive/folders/14lUzigEd7Uj3w10gJnFT8jx2-6kZwKcL?usp=sharing) y colócala en `data/demo/`. También puedes regenerarla en local ejecutando `python scripts/build_demo_pack.py`.
+
+---
+
+## Tests y Quality Gates (CI/CD)
+
+La suite de pruebas vive en `tests/` (`test_mlops_suite.py` y `test_etl_and_routing.py`; ver `tests/README.md`) y cubre tests de datos (esquema, rangos físicos y SHA-256), pipeline ETL, solver CVRPPD, *smoke test* de entrenamiento, inferencia *batch*, contrato ante entradas inválidas, latencia acotada, observabilidad de *drift* (`PSI`) con alerta por umbral y evaluación numérica de LLMOps:
+
+```bash
+# Ejecutar suite completa de tests con cobertura sobre src/ (umbral CI >= 50 %)
+pytest --cov=src --cov-report=term-missing --cov-fail-under=50 -v
+
+# Lint de código
+ruff check src/ tests/ scripts/
+
+# Escaneo de secretos
+detect-secrets scan --exclude-files '(\.ipynb|requirements\.txt|README\.md|data[/\\]|models[/\\])'
+
+# Auditoría de seguridad de dependencias
+pip-audit --progress-spinner off --skip-editable
+```
+
+---
+
+## Artefactos y Metadatos Generados
+
+| Artefacto | Ruta | Propósito |
+| :--- | :--- | :--- |
+| **Modelos serializados** | `models/lgbm_v1/lgbm_{1,2,3}h.joblib` | Regresores LightGBM en producción (ignorados en Git). |
+| **Metadatos y firma** | `models/lgbm_v1/metadata.json` | Huellas `SHA-256`, umbrales calibrados, métricas y versión (versionado). |
+| **Bitácora de entrenamientos** | `models/lgbm_v1/training_history.jsonl` | Historial acumulativo de *runs* y promociones *Champion vs. Challenger* (versionado). |
+| **Snapshots de datos** | `data/snapshots_train/<run_id>/` | Copia congelada de los `.parquet` usados en cada entrenamiento. |
+| **Predicciones batch** | `data/predictions/predictions_lgbm.parquet` | Predicciones continuas (`+1h..+3h`) y banderas binarias calibradas. |
+| **Planes de ruta y mapas** | `data/routes/YYYY-MM-DD/route_*.{json,html}` | Hojas de ruta (`RoutePlan`), `fleet_state.json` y mapas Folium (Esri/IGN). |
+| **Trazabilidad LLMOps y Flota** | `logs/agent_decisions.jsonl`, `logs/fleet_history.jsonl` | Logs estructurados en JSONL con latencia, régimen, $\tau_{\text{mode}}$ y KPIs. |
 
 ---
 
@@ -160,7 +245,7 @@ Para realizar descargas en vivo de datasets extensos (como el histórico macro e
 
 ### Pasos para obtener la clave de API de Google Gemini (`GEMINI_API_KEY`):
 
-El agente autónomo encargado de regular el parámetro $\tau_{\text{mode}}$ (`src/agent/` y `notebooks/agente_tau.ipynb`) utiliza los modelos de Google Gemini (`gemini-3.5-flash-lite` y `gemini-3.5-flash` como respaldo), por lo que requiere una clave de API de Google AI Studio.
+El agente autónomo encargado de regular el parámetro $\tau_{\text{mode}}$ (`src/agent/` y `notebooks/agente_tau.ipynb`) utiliza los modelos de Google Gemini (`gemini-3.5-flash-lite` como modelo principal de bajo coste y `gemini-3.5-flash` como respaldo con `max_retries=2`), por lo que requiere una clave de API de Google AI Studio.
 
 1. **Acceder a Google AI Studio:**  
    Abre el navegador y dirígete al panel de claves de API: [aistudio.google.com/app/apikey](https://aistudio.google.com/app/apikey).
@@ -197,4 +282,12 @@ ENABLE_DEMO_MODE = true
 > **Nota de Seguridad e Integridad:**
 > * Tanto `.env` como `.streamlit/secrets.toml` se encuentran ignorados en `.gitignore` para evitar que las credenciales personales se suban al repositorio remoto.
 > * Si ejecutas el pipeline ETL sin `BIZI_API_KEY`, el sistema utilizará el **modo de ejecución offline**, cargando los archivos locales previamente descargados en la carpeta `data/raw/` sin interrumpir el funcionamiento.
-> * La clave `GEMINI_API_KEY` es necesaria para ejecutar el agente LLM de regulación de $\tau_{\text{mode}}$; en caso de fallo de conectividad o cuota durante la operación, el grafo cuenta con un **fallback determinista** para no bloquear el cálculo de rutas.
+> * La clave `GEMINI_API_KEY` es necesaria para ejecutar el agente LLM de regulación de $\tau_{\text{mode}}$; en caso de fallo de conectividad o cuota durante la operación, el grafo cuenta con un **fallback determinista** (`tau_mode = 0.50`) para no bloquear el cálculo de rutas.
+
+
+---
+
+## 👤 Autor
+
+- **Pablo Muñoz Rueda**
+*Full-Stack Data Science, AI Engineering & MLOps*
