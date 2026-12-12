@@ -13,11 +13,11 @@
 
 El sistema público de bicicleta compartida **Bizi Zaragoza** cuenta con **276 estaciones** distribuidas por toda la ciudad, pero dispone de una flota logística muy restringida: únicamente **6 furgonetas** operando en turnos de **24 horas** con una capacidad física máxima de **22 bicicletas por vehículo**.
 
-Si el equipo logístico actúa únicamente de forma reactiva (acudiendo cuando una estación ya marca $0\%$ o $100\%$ de ocupación), llega tarde al pico de demanda. El módulo de Machine Learning resuelve un problema de **predicción supervisada de series temporales tabulares multi-horizonte (regresión continua con derivación de alertas operativas)** que anticipa la ocupación futura de cada estación a $+1\text{ hora}$ (alerta inminente), $+2\text{ horas}$ y $+3\text{ horas}$ (planificación táctica previa a horas punta).
+Si el equipo logístico actúa únicamente de forma reactiva (acudiendo cuando una estación ya marca 0 % o 100 % de ocupación), llega tarde al pico de demanda. El módulo de Machine Learning resuelve un problema de **predicción supervisada de series temporales tabulares multi-horizonte (regresión continua con derivación de alertas operativas)** que anticipa la ocupación futura de cada estación a $+1\text{ hora}$ (alerta inminente), $+2\text{ horas}$ y $+3\text{ horas}$ (planificación táctica previa a horas punta).
 
 * **Quién utiliza el resultado y para qué:**
-  1. **Jefes de turno y operarios de logística (a través del frontal):** Visualizan qué estaciones entrarán en riesgo de vaciado ($< 20\%$) o saturación ($> 80\%$) antes de que ocurra el colapso, permitiendo priorizar intervenciones preventivas.
-  2. **Capa de decisión / planificador de rutas:** Consume las predicciones continuas $\hat{y}_{s, t+h}$ y las alertas calibradas junto con la ocupación actual $y_{s, t}$ para estimar la demanda neta de bicicletas a retirar o reponer por estación.
+  1. **Jefes de turno y operarios de logística (a través del frontal):** Visualizan qué estaciones entrarán en riesgo de vaciado (`< 20 %`) o saturación (`> 80 %`) antes de que ocurra el colapso, permitiendo priorizar intervenciones preventivas.
+  2. **Capa de decisión / planificador de rutas:** Consume las predicciones continuas $`\hat{y}_{s, t+h}`$ y las alertas calibradas junto con la ocupación actual $`y_{s, t}`$ para estimar la demanda neta de bicicletas a retirar o reponer por estación.
 
 ---
 
@@ -56,7 +56,7 @@ La ingeniería de características está centralizada en `src/modeling/features.
 Para justificar la complejidad del modelo elegido, se comparan tres niveles de modelado exactamente sobre las mismas particiones temporales:
 
 1. **Baselines de referencia:**
-   * **Baseline 1 — Persistencia (*Naive*):** Asume que la ocupación futura será igual a la actual ($\hat{y}_{s, t+h} = y_{s, t}$). Es una referencia exigente a $+1\text{ h}$ por la autocorrelación de la serie, pero degrada con rapidez a $+2\text{ h}$ y $+3\text{ h}$.
+   * **Baseline 1 — Persistencia (*Naive*):** Asume que la ocupación futura será igual a la actual ($`\hat{y}_{s, t+h} = y_{s, t}`$). Es una referencia exigente a $+1\text{ h}$ por la autocorrelación de la serie, pero degrada con rapidez a $+2\text{ h}$ y $+3\text{ h}$.
    * **Baseline 2 — Perfil Histórico Causal:** Predice la media histórica acumulada hasta $t$ para esa estación, tipo de día y hora objetivo.
    * **Baseline 3 — Regresión Lineal Regularizada (`Ridge`):** Modelo lineal con estandarización numérica y codificación de estaciones.
 
@@ -81,7 +81,7 @@ Para impedir cualquier fuga de información entre particiones derivada del solap
 ### 4.2. Métricas orientadas al negocio
 
 * **Métricas continuas:** **MAE** (error absoluto medio en puntos de ocupación, traducible directamente a bicicletas mediante $\text{MAE} \times \text{capacidad}$), **RMSE** y $R^2$.
-* **Métricas operativas de eventos críticos:** **F1-Score**, **Precisión** y **Recall** en la detección temprana de **estación vacía ($< 20\%$)** y **estación saturada ($> 80\%$)**, contrastando el umbral base fijo (`0,80`) frente al umbral calibrado en `df_val`.
+* **Métricas operativas de eventos críticos:** **F1-Score**, **Precisión** y **Recall** en la detección temprana de **estación vacía (`< 20 %`)** y **estación saturada (`> 80 %`)**, contrastando el umbral base fijo (`0,80`) frente al umbral calibrado en `df_val`.
 
 ### 4.3. Resultados en Validación y Evaluación Ciega (`df_test`)
 
@@ -89,11 +89,11 @@ En validación (`df_val`), **LightGBM optimizado con Optuna** supera de forma co
 
 La siguiente tabla resume el rendimiento fuera de muestra en `df_test` frente a la Persistencia (*Naive*), incorporando la calibración de umbrales de saturación validada en `notebooks/EDA_prediccion_saturacion.ipynb`:
 
-| Horizonte | Val MAE | Test MAE (LightGBM) | Test MAE (Naive) | Test RMSE | Test $R^2$ | F1 Vacía ($< 20\%$) | Recall Vacía ($< 20\%$) | F1 Sat. Base ($> 80\%$) | Umbral Calibrado (`df_val`) | F1 Sat. Calibrada (`df_test`) |
+| Horizonte | Val MAE | Test MAE (LightGBM) | Test MAE (Naive) | Test RMSE | Test $R^2$ | F1 Vacía (`< 20 %`) | Recall Vacía (`< 20 %`) | F1 Sat. Base (`> 80 %`) | Umbral Calibrado (`df_val`) | F1 Sat. Calibrada (`df_test`) |
 | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **$+1\text{ h}$** | `0,0903` | **`0,0938`** | `0,0999` | `0,1335` | `0,7333` | `0,8464` | `0,8490` | `0,3888` | $74,0\%$ | **`0,4985`** |
-| **$+2\text{ h}$** | `0,1120` | **`0,1190`** | `0,1411` | `0,1624` | `0,6058` | `0,7921` | `0,7675` | `0,2348` | $70,0\%$ | **`0,4018`** |
-| **$+3\text{ h}$** | `0,1231` | **`0,1318`** | `0,1702` | `0,1755` | `0,5383` | `0,7573` | `0,7115` | `0,1702` | $65,0\%$ | **`0,3694`** |
+| **$+1\text{ h}$** | `0,0903` | **`0,0938`** | `0,0999` | `0,1335` | `0,7333` | `0,8464` | `0,8490` | `0,3888` | `74,0 %` | **`0,4985`** |
+| **$+2\text{ h}$** | `0,1120` | **`0,1190`** | `0,1411` | `0,1624` | `0,6058` | `0,7921` | `0,7675` | `0,2348` | `70,0 %` | **`0,4018`** |
+| **$+3\text{ h}$** | `0,1231` | **`0,1318`** | `0,1702` | `0,1755` | `0,5383` | `0,7573` | `0,7115` | `0,1702` | `65,0 %` | **`0,3694`** |
 
 * **Comparativa frente a los *baselines*:**
   * En **$+1\text{ h}$**, LightGBM mejora a *Naive* en MAE (`0,0938` vs. `0,0999`), RMSE (`0,1335` vs. `0,1592`), $R^2$ (`0,7333` vs. `0,6212`) y F1 Vacía (`0,8464` vs. `0,8339`), aunque la ganancia en MAE es moderada (`0,61 pp`) por la alta inercia a corto plazo.
@@ -105,7 +105,7 @@ La siguiente tabla resume el rendimiento fuera de muestra en `df_test` frente a 
 * **Explicabilidad global (SHAP):** El análisis `TreeExplainer` confirma relaciones físicas coherentes, combinando la inercia reciente (`occupancy_pct` y retardos cortos), la identidad espacial (`station_id_cat`), la velocidad de cambio reciente y las componentes cíclicas horarias tanto de $t$ como de $t + h$.
 * **Patrón horario y espacial del error:** El MAE es mínimo de madrugada (`02:00–04:00`: ~`5,4 %` en $+1\text{ h}$, ~`8,4 %` en $+2\text{ h}$, ~`10,2 %` en $+3\text{ h}$) y máximo en la franja vespertina (`18:00–20:00`: ~`12,2 %` / `14,5 %` / `15,8 %`). Espacialmente en $+2\text{ h}$, los mayores errores se concentran en nodos de altísima rotación (`75-Salvador Allende`: `0,2239`; `109-H. Miguel Servet`: `0,2063`; `91-S. Francisco: Fdo. Católico`: `0,2046`), mientras que las estaciones periféricas estables registran errores por debajo del `5 %` (`231-Heroínas Sitios: Gómara`: `0,0344`).
 * **Diagnóstico de saturaciones extremas (`notebooks/EDA_prediccion_saturacion.ipynb`):**
-  * **Causa raíz:** Los episodios saturados ($> 80\%$) representan solo ~`4,8 %` de las observaciones, por lo que el regresor entrenado bajo MAE suaviza los picos extremos y subestima la ocupación en episodios de llenado real (media real `91,0 %`) en **`-20,24 pp` ($+1\text{ h}$)**, **`-28,61 pp` ($+2\text{ h}$)** y **`-33,31 pp` ($+3\text{ h}$)**.
+  * **Causa raíz:** Los episodios saturados (`> 80 %`) representan solo ~`4,8 %` de las observaciones, por lo que el regresor entrenado bajo MAE suaviza los picos extremos y subestima la ocupación en episodios de llenado real (media real `91,0 %`) en **`-20,24 pp` ($+1\text{ h}$)**, **`-28,61 pp` ($+2\text{ h}$)** y **`-33,31 pp` ($+3\text{ h}$)**.
   * **Solución adoptada (*Threshold Tuning* en `df_val`):** Mantener intacta la predicción continua `pred_lgbm_{h}h` (para no distorsionar el MAE ni el volumen de bicis a mover) y calibrar dinámicamente en `df_val` el umbral de alerta de saturación por horizonte (`74,0 %`, `70,0 %` y `65,0 %`), elevando el `F1 Saturada` en `Test` hasta `0,4985` / `0,4018` / `0,3694` mientras los falsos positivos mantienen ocupaciones reales elevadas (`60,9 %`–`65,5 %`). Se descartó añadir un clasificador binario paralelo (`LGBMClassifier`) al aportar ganancias marginales (`+0,0195` en $+2\text{ h}$ y `+0,0095` en $+3\text{ h}$) que no justifican duplicar la arquitectura de 3 a 6 modelos.
 * **Limitaciones principales:** Ausencia de variables meteorológicas (lluvia o cierzo fuerte alteran los patrones históricos), falta de telemetría GPS directa de las furgonetas (mitigada parcialmente mediante *proxies* de saltos logísticos) y presencia minoritaria de lecturas *offline* (`bikes_available == 0` y `anchors_free == 0`).
 
@@ -135,6 +135,6 @@ El archivo exportado por `scripts/predict_model.py` proporciona directamente las
 | `pred_sat_1h`, `pred_sat_2h`, `pred_sat_3h` | `int8 {0, 1}` | Alerta binaria de riesgo de saturación evaluada con el umbral calibrado en `df_val` y guardado en `metadata.json` (ej. `> 0.74`, `> 0.70`, `> 0.65`). |
 
 * **Principales cautelas de uso en el producto:**
-  * Combinar siempre la predicción futura $\hat{y}_{s, t+h}$ con el estado físico real observado $y_{s, t}$, reduciendo el peso de la predicción en días atípicos (lluvia intensa, cierzo fuerte o eventos extraordinarios como Fiestas del Pilar).
+  * Combinar siempre la predicción futura $`\hat{y}_{s, t+h}`$ con el estado físico real observado $`y_{s, t}`$, reduciendo el peso de la predicción en días atípicos (lluvia intensa, cierzo fuerte o eventos extraordinarios como Fiestas del Pilar).
   * Utilizar las banderas calibradas `pred_sat_{h}h` para disparar alertas preventivas de llenado, pero acotar siempre cualquier orden de retirada o reposición a la capacidad física real disponible en la estación.
   * Filtrar estaciones *offline* (`bikes_available == 0` y `anchors_free == 0`) antes de mostrar alertas operativas al usuario final.

@@ -1,4 +1,45 @@
-# TFM_DataScience — SmartRebalance ZGZ
+<div align="center">
+
+<h1>🚲 SmartRebalance<br>ZGZ</h1>
+
+<p>
+  <strong>Sistema analítico, predictivo y prescriptivo para el rebalanceo proactivo de Bizi Zaragoza</strong>
+</p>
+
+<p>
+  🎓 <strong>Trabajo de Fin de Máster (TFM) en Data Science</strong> · Centro de formación <a href="https://evolve.es"><strong>Evolve</strong></a>
+</p>
+
+<p>
+  <a href="https://evolve.es">
+    <img src="https://img.shields.io/badge/TFM_Data_Science-Evolve-0F766E?style=for-the-badge&logo=googlescholar&logoColor=white" alt="TFM Data Science - Evolve">
+  </a>
+  <img src="https://img.shields.io/badge/Bizi_Zaragoza-276_Estaciones-0D9488?style=for-the-badge" alt="Bizi Zaragoza">
+  <img src="https://img.shields.io/badge/Versión-0.7.0-1E293B?style=for-the-badge" alt="Versión 0.7.0">
+</p>
+
+<p>
+  <img src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python">
+  <img src="https://img.shields.io/badge/LightGBM-Multi--Horizonte-1B7F3A?style=flat-square" alt="LightGBM">
+  <img src="https://img.shields.io/badge/LangGraph_%2B_Gemini-Agente_LLM-8E75B2?style=flat-square&logo=googlegemini&logoColor=white" alt="LangGraph + Gemini">
+  <img src="https://img.shields.io/badge/OR--Tools-CVRPPD-EA4335?style=flat-square" alt="OR-Tools">
+  <img src="https://img.shields.io/badge/Streamlit-Panel_Operativo-FF4B4B?style=flat-square&logo=streamlit&logoColor=white" alt="Streamlit">
+  <img src="https://img.shields.io/badge/Docker-Compose-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Docker">
+  <img src="https://img.shields.io/badge/License-MIT-64748B?style=flat-square" alt="Licencia MIT">
+</p>
+
+<p>
+  <a href="#arquitectura-desplegada-y-tipo-de-inferencia">Arquitectura</a> ·
+  <a href="#estructura-del-proyecto">Estructura</a> ·
+  <a href="#requisitos-e-instalación-local">Instalación</a> ·
+  <a href="#ejecución-con-docker">Docker</a> ·
+  <a href="#ejecución-rápida-pipelines-y-panel-web">Ejecución Rápida</a> ·
+  <a href="#tests-y-quality-gates-cicd">Tests y CI/CD</a>
+</p>
+
+</div>
+
+---
 
 **SmartRebalance ZGZ** es un sistema analítico, predictivo y prescriptivo para la gestión proactiva de la red de bicicletas públicas **Bizi Zaragoza** (276 estaciones), diseñado para **jefes de turno y operarios de logística urbana**. El proyecto resuelve el desabastecimiento y la saturación de estaciones integrando:
 
@@ -289,5 +330,5 @@ ENABLE_DEMO_MODE = true
 
 ## 👤 Autor
 
-- **Pablo Muñoz Rueda**
-*Full-Stack Data Science, AI Engineering & MLOps*
+- **Pablo Muñoz Rueda**<br>
+  *Full-Stack Data Science, AI Engineering & MLOps*

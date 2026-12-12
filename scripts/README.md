@@ -231,6 +231,7 @@ python scripts/run_dispatch.py --clean-output
 ### 🛠️ Referencia Completa de Parámetros CLI (`run_dispatch.py`)
 
 **Control de directorios, flota y turnos**
+
 | Parámetro | Descripción | Valor por defecto |
 | :--- | :--- | :--- |
 | `--output-dir` | Carpeta destino para rutas, mapas y `fleet_state.json` | `data/routes` |
