@@ -8,7 +8,7 @@ Este directorio reúne los cuadernos de Jupyter utilizados para la auditoría de
 
 Para reproducir de forma íntegra los experimentos y artefactos del repositorio, los cuadernos deben ejecutarse siguiendo este orden:
 
-### 1. [`modelado_predictivo.ipynb`](modelado_predictivo.ipynb) — *Modelado Predictivo Multi-Horizonte ($+1\text{ h}, +2\text{ h}, +3\text{ h}$)*
+### 1. [`modelado_predictivo.ipynb`](modelado_predictivo.ipynb) — *Modelado Predictivo Multi-Horizonte (+1 h, +2 h, +3 h)*
 Cuaderno principal de entrenamiento, validación *anti-leakage* y evaluación ciega de los modelos de predicción de ocupación de estaciones:
 * **Auditoría de la Capa Gold:** Validación de integridad física, comprobación de disponibilidad temporal estricta (`available_at <= timestamp`) y auditoría global de lecturas *offline* de la API (`bikes_available == 0` y `anchors_free == 0`).
 * **Ingeniería de variables y partición cronológica:** Construcción de **766.610 muestras multi-horizonte** divididas en **Train (`531.458`)**, **Validación (`109.848`)** y **Test (`114.816`)** con ventanas de embargo en fronteras (auditadas hasta $3\text{ h } 10\text{ min}$ en la Sección 13).
@@ -17,19 +17,19 @@ Cuaderno principal de entrenamiento, validación *anti-leakage* y evaluación ci
   * Predicciones *out-of-sample* sobre `Test`: `data/gold_snapshot_ml_20261122/predictions/test_predictions_lgbm.parquet`.
   * Modelos campeones y metadatos con trazabilidad SHA-256: `models/lgbm_v1/` (`lgbm_1h.joblib`, `lgbm_2h.joblib`, `lgbm_3h.joblib`, `metadata.json`).
 
-### 2. [`EDA_prediccion_saturacion.ipynb`](EDA_prediccion_saturacion.ipynb) — *Análisis Monográfico de Predicción de Saturaciones ($> 80\%$)*
+### 2. [`EDA_prediccion_saturacion.ipynb`](EDA_prediccion_saturacion.ipynb) — *Análisis Monográfico de Predicción de Saturaciones (> 80 %)*
 Cuaderno complementario que profundiza en el comportamiento del regresor campeón (`LightGBM Optuna`) ante episodios de llenado extremo detectados en la Sección 10 de `modelado_predictivo.ipynb`:
 * **Rankings y auditoría por estación:** Contraste **Top 10 Real vs. Top 10 Predicho** en los tres horizontes ($+1\text{ h}, +2\text{ h}, +3\text{ h}$) y auditoría visual y métrica (en minutos) sobre el **Top 5 Real** y el **Top 5 Predicho exclusivo** (falsos negativos, falsos positivos en estados de casi-saturación y anomalías *offline*).
-* **Caracterización del sesgo en saturación:** Cuantificación de la subestimación sistemática en picos de llenado (**$-20,24\text{ pp}$** en $+1\text{ h}$, **$-28,61\text{ pp}$** en $+2\text{ h}$ y **$-33,31\text{ pp}$** en $+3\text{ h}$ frente a una ocupación real media del **$91,0\%$**).
-* **Calibración *anti-leakage* de umbrales (*Threshold Tuning*):** Ajuste estricto sobre `df_val` de los umbrales de alerta de saturación por horizonte (**$74,0\%$** en $+1\text{ h}$, **$70,0\%$** en $+2\text{ h}$ y **$65,0\%$** en $+3\text{ h}$), elevando sustancialmente el `F1 Saturada` en `Test` sin degradar la utilidad operativa de las alertas.
+* **Caracterización del sesgo en saturación:** Cuantificación de la subestimación sistemática en picos de llenado (**$-20,24\text{ pp}$** en $+1\text{ h}$, **$-28,61\text{ pp}$** en $+2\text{ h}$ y **$-33,31\text{ pp}$** en $+3\text{ h}$ frente a una ocupación real media del **91,0 %**).
+* **Calibración *anti-leakage* de umbrales (*Threshold Tuning*):** Ajuste estricto sobre `df_val` de los umbrales de alerta de saturación por horizonte (**74,0 %** en $+1\text{ h}$, **70,0 %** en $+2\text{ h}$ y **65,0 %** en $+3\text{ h}$), elevando sustancialmente el `F1 Saturada` en `Test` sin degradar la utilidad operativa de las alertas.
 * **Decisión arquitectónica:** Contraste experimental frente a un clasificador binario auxiliar (`LGBMClassifier`), demostrando que sus ganancias marginales en horizontes tácticos (**$+0,0195$** en $+2\text{ h}$ y **$+0,0095$** en $+3\text{ h}$) no justifican duplicar la arquitectura de 3 a 6 modelos en producción.
 * **Prerrequisito:** Ejecutar tras `modelado_predictivo.ipynb` (o disponer previamente de `test_predictions_lgbm.parquet` y el *snapshot* Gold).
 
-### 3. [`agente_tau.ipynb`](agente_tau.ipynb) — *Agente Autónomo de Regulación de $\tau_{\text{mode}}$ (LangGraph + Gemini)*
+### 3. [`agente_tau.ipynb`](agente_tau.ipynb) — *Agente Autónomo de Regulación de* $\tau_{\text{mode}}$ *(LangGraph + Gemini)*
 Cuaderno de diseño, prototipado y validación del agente LLM autónomo encargado de fijar el parámetro de temperatura operativa $\tau_{\text{mode}} \in [0, 1]$ y el horizonte prioritario antes de cada ciclo de optimización de rutas de 90 minutos:
 * **Cobertura del punto ciego predictivo:** Integra variables exógenas excluidas de LightGBM (precipitación, rachas de cierzo e incidencias urbanas no estructuradas en Zaragoza) junto con el estado crítico instantáneo de las 276 estaciones para seleccionar dinámicamente entre los regímenes **Reactivo** ($[0,0, 0,3]$), **Híbrido** ($[0,4, 0,7]$) y **Predictivo** ($[0,8, 1,0]$).
 * **Herramientas del agente (`@tool`):**
-  * `consultar_estado_red_bizi`: Extrae métricas en tiempo real del *snapshot* (estaciones activas, *offline*, vacías al $0\%$, llenas al $100\%$, críticas e índice de balance) y alertas previstas por LightGBM a $+1\text{ h}, +2\text{ h}$ y $+3\text{ h}$.
+  * `consultar_estado_red_bizi`: Extrae métricas en tiempo real del *snapshot* (estaciones activas, *offline*, vacías al 0 %, llenas al 100 %, críticas e índice de balance) y alertas previstas por LightGBM a $+1\text{ h}, +2\text{ h}$ y $+3\text{ h}$.
   * `consultar_meteorologia_zaragoza`: Consulta la API gratuita de **Open-Meteo** seleccionando automáticamente entre el modo histórico (*Archive*, para fechas del *snapshot*) y previsión (*Forecast*, para tiempo real).
 * **Orquestación en LangGraph y resiliencia en capas:** Grafo `StateGraph` de tres nodos (`recolector <-> herramientas -> decision_estructurada`) usando `gemini-3.5-flash-lite` con conmutación automática (`.with_fallbacks()`) hacia `gemini-3.5-flash`, contrato estricto validado con **Pydantic** (`DecisionTau`) y una red de seguridad determinista (`calcular_fallback_determinista`) para impedir el bloqueo de OR-Tools ante caídas externas.
 * **Batería de pruebas en memoria (sin escritura en disco):** Evalúa 7 escenarios reproducibles (2 reales sobre `gold_snapshot_ml_20261122` + Open-Meteo Archive y 5 simulados mediante `SIMULATION_OVERRIDE` cubriendo temporal severo, colapso de red con evento masivo, turno valle nocturno predictivo, caída de la API meteorológica y fallo total del LLM).
@@ -50,7 +50,7 @@ Cuaderno experimental de validación de viabilidad del motor prescriptivo para l
 
 Resultados consolidados del modelo campeón **LightGBM (Optuna)** sobre el *snapshot* `gold_snapshot_ml_20261122`, incorporando la mejora obtenida mediante *Threshold Tuning* documentada en `EDA_prediccion_saturacion.ipynb`:
 
-| Horizonte | MAE | RMSE | $R^2$ | F1 Vacía ($< 20\%$) | F1 Saturada Base ($> 80\%$) | Umbral Calibrado (`df_val`) | F1 Saturada Calibrada (`df_test`) |
+| Horizonte | MAE | RMSE | $R^2$ | F1 Vacía (`< 20 %`) | F1 Saturada Base (`> 80 %`) | Umbral Calibrado (`df_val`) | F1 Saturada Calibrada (`df_test`) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **$+1\text{ h}$** | `0,0938` | `0,1335` | `0,7333` | `0,8464` | `0,3888` | `74,0%` | **`0,4985`** |
 | **$+2\text{ h}$** | `0,1190` | `0,1624` | `0,6058` | `0,7921` | `0,2348` | `70,0%` | **`0,4018`** |

@@ -1,5 +1,5 @@
 # ==============================================================================
-# 1. SECRETOS, ENTORNOS VIRTUALES Y CACHÉS DE DESARROLLO (PYTHON / JUPYTER / STREAMLIT)
+# 1. SECRETOS, ENTORNOS VIRTUALES, TESTS Y CACHÉS DE DESARROLLO
 # ==============================================================================
 # Credenciales locales (API keys y contraseñas; NUNCA versionar)
 .env
@@ -12,12 +12,16 @@ __pycache__/
 *.py[cod]
 *.egg-info/
 
-# Cachés de notebooks, linters, tests y librerías
+# Cachés de notebooks, linters y análisis estático
 .ipynb_checkpoints/
 .pytest_cache/
 .ruff_cache/
 .mypy_cache/
 cache/
+
+# Artefactos locales de cobertura de tests (pytest-cov) y escaneo de secretos (detect-secrets)
+.coverage
+.secrets.baseline
 
 # ==============================================================================
 # 2. DATOS Y CAPAS MEDALLÓN (EXCEPTO HISTÓRICO VERSIONADO Y PLANTILLA DE FLOTA)
