@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import time
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Literal
 
 import pandas as pd
@@ -412,7 +412,7 @@ def solve_cvrppd(
     plan_id = f"route_{timestamp_objetivo.strftime('%Y%m%d_%H%M')}_{uuid.uuid4().hex[:6]}"
     return RoutePlan(
         plan_id=plan_id,
-        generated_at_utc=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        generated_at_utc=datetime.now(UTC).isoformat(timespec="seconds"),
         timestamp_objetivo=timestamp_objetivo.isoformat(),
         tau_mode=round(float(tau_mode), 4),
         regimen=regimen,
@@ -479,7 +479,7 @@ def _build_empty_plan(
     )
     return RoutePlan(
         plan_id=f"route_{timestamp_objetivo.strftime('%Y%m%d_%H%M')}_empty",
-        generated_at_utc=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        generated_at_utc=datetime.now(UTC).isoformat(timespec="seconds"),
         timestamp_objetivo=timestamp_objetivo.isoformat(),
         tau_mode=round(float(tau_mode), 4),
         regimen=regimen,

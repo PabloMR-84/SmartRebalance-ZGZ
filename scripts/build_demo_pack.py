@@ -2,21 +2,16 @@
 from __future__ import annotations
 
 import json
-import shutil
-import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 import pandas as pd
 
-ROOT_DIR = Path(__file__).resolve().parents[1]
-if str(ROOT_DIR) not in sys.path:
-    sys.path.insert(0, str(ROOT_DIR))
-
 from modeling.predict import run_batch_inference
 from orchestration.dispatch import run_dispatch_cycle
-from routing.config import DEFAULT_PREDICTIONS_PATH, ROOT_DIR as ROUTING_ROOT, TIMEZONE
+from routing.config import DEFAULT_PREDICTIONS_PATH, TIMEZONE
+from routing.config import ROOT_DIR as ROUTING_ROOT
 
 DEMO_DIR: Path = ROUTING_ROOT / "data" / "demo"
 GOLD_DIR: Path = ROUTING_ROOT / "data" / "gold"
@@ -222,7 +217,7 @@ def main() -> None:
     demo_agent_lines: list[str] = []
 
     manifest: dict[str, Any] = {
-        "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+        "generated_at_utc": datetime.now(UTC).isoformat(),
         "days": [],
     }
 

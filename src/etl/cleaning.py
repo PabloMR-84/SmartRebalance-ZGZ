@@ -9,6 +9,7 @@ las marcas temporales a Europe/Madrid y vinculando las estaciones a la red viari
 """
 
 from typing import Any
+
 import numpy as np
 import osmnx as ox
 import pandas as pd

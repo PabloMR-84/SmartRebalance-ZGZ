@@ -2,7 +2,7 @@
 
 Este directorio aloja la lógica reutilizable del proyecto **SmartRebalance ZGZ**, organizada bajo el estándar ***src-layout*** y empaquetada mediante `pyproject.toml`.
 
-El código de esta carpeta no está pensado para ejecutarse directamente como scripts sueltos, sino para ser importado de forma limpia desde `scripts/`, `notebooks/`, el frontal en Streamlit (`app/`) o los *entry points* CLI una vez instalado el paquete en modo editable (`pip install -e .`).
+El código de esta carpeta no está pensado para ejecutarse directamente como scripts sueltos, sino para ser importado de forma limpia desde `scripts/`, `notebooks/`, el frontal en Streamlit (`app/`), la suite de `tests/` o los *entry points* CLI una vez instalado el paquete en modo editable (`pip install -e .`).
 
 ## 🗂️ Estructura de Paquetes
 
@@ -22,7 +22,8 @@ src/
 │   ├── features.py         # Ingeniería de características compartida y umbrales de ocupación
 │   ├── train.py            # Partición con embargo (3h 10m), SHA-256, calibración en Val y métricas
 │   ├── retrain.py          # Reentrenamiento E2E (ETL -> Staging) y promoción Champion vs. Challenger
-│   └── predict.py          # Inferencia batch desacoplada y alertas binarias calibradas
+│   ├── predict.py          # Inferencia batch desacoplada y alertas binarias calibradas
+│   └── monitoring.py       # Observabilidad, logging estructurado JSON y alertas de drift vs. baseline
 │
 ├── agent/                  # Agente LLM autónomo regulador de tau_mode (LangGraph + Gemini)
 │   ├── __init__.py         # Exportaciones públicas del subpaquete agent
@@ -62,8 +63,8 @@ Encargado de transformar las lecturas crudas de DatosBizi, los festivos oficiale
 * **`models_gold.py`:** Construye la Capa Gold (`dim_stations`, `dim_calendar`, `dim_patterns`, `dim_station_distances`, `fact_station_snapshots` y `df_gold`), calcula la matriz origen-destino real con Dijkstra (`build_dim_station_distances`), integra los festivos de Nager.Date (`ES-AR`) y Zaragoza, aplica cruces `merge_asof` hacia atrás (`available_at <= timestamp`) y aísla los registros de *Cold Start*.
 * **`cli.py`:** Expone `run_etl_pipeline()` para invocación programática y la interfaz CLI registrada como `smartrebalance-etl` en `pyproject.toml`, soportando ejecución interactiva o 100 % desatendida.
 
-### 2. `modeling` (Machine Learning en Producción)
-Encargado de la preparación de *features*, el entrenamiento trazable, el reentrenamiento con gobierno *Champion vs. Challenger*, la calibración de alertas y la inferencia *batch* del modelo campeón (**LightGBM**):
+### 2. `modeling` (Machine Learning en Producción y Observabilidad)
+Encargado de la preparación de *features*, el entrenamiento trazable, el reentrenamiento con gobierno *Champion vs. Challenger*, la calibración de alertas, la inferencia *batch* y la monitorización de *drift* del modelo campeón (**LightGBM**):
 * **`features.py`:** Pipeline determinista compartido entre entrenamiento e inferencia para evitar *training-serving skew*. Filtra exclusivamente lecturas físicas observadas y válidas (`is_estimated == 0` y `occupancy_pct.notna()`), define los umbrales de negocio (`OCCUPANCY_LOW_THRESHOLD = 0.20`, `OCCUPANCY_HIGH_THRESHOLD = 0.80`) y los umbrales de respaldo por horizonte (`SATURATION_ALERT_THRESHOLDS`), junto con la generación de *targets*, retardos estrictos, perfil basal causal y calendario cíclico.
 * **`train.py`:** Calcula las huellas **SHA-256** de los datos de entrada (`compute_file_sha256`), aplica partición cronológica con embargo de $3\text{ h } 10\text{ min}$ (`temporal_split_with_embargo`), entrena los tres modelos `LGBMRegressor`, calibra dinámicamente sobre `df_val` los umbrales de alerta de saturación (`calibrate_saturation_threshold`), evalúa frente al *baseline* Naive y persiste artefactos `.joblib`, `metadata.json`, *snapshot* local y `training_history.jsonl`.
 * **`retrain.py`:** Orquestador *end-to-end* de reentrenamiento y promoción condicional (`run_retrain_and_promote()`, CLI `smartrebalance-retrain`):
@@ -72,6 +73,7 @@ Encargado de la preparación de *features*, el entrenamiento trazable, el reentr
   3. Evalúa el **Champion** actual (`models/lgbm_v1/`) y el **Challenger** exactamente sobre el mismo `df_test` reciente.
   4. Promueve el *Challenger* solo si mejora el **MAE ponderado** (`+1h`: 50 %, `+2h`: 35 %, `+3h`: 15 %) por encima de `--min-improvement` (por defecto `0.0005`), archivando el *Champion* previo en `models/archive/` y registrando siempre el veredicto (`PROMOTED` / `REJECTED` / `INITIAL_CHAMPION`) en `models/lgbm_v1/training_history.jsonl`.
 * **`predict.py`:** Carga los modelos serializados, las categorías y los umbrales calibrados desde `metadata.json`, reconstruye la matriz de características sobre `data/gold/` y exporta las predicciones continuas (`pred_lgbm_{h}h`) y banderas binarias (`pred_empty_{h}h`, `pred_sat_{h}h`) en `data/predictions/predictions_lgbm.parquet`.
+* **`monitoring.py`:** Módulo de observabilidad MLOps que persiste eventos en formato JSON estructurado (`log_structured_event()`), calcula el *Population Stability Index* (`compute_psi()`) y evalúa alertas de *drift* y degradación de MAE frente a un *baseline* (`evaluate_drift_alert()`) para disparar el reentrenamiento cuando se superan los umbrales configurados.
 
 ### 3. `agent` (Agente LLM Autónomo de Regulación de $\tau_{\text{mode}}$)
 Encargado de determinar de forma autónoma el parámetro de temperatura operativa $\tau_{\text{mode}} \in [0, 1]$ y el horizonte prioritario antes de cada ciclo de optimización de rutas, cubriendo el punto ciego meteorológico de LightGBM y los colapsos repentinos de red:
@@ -82,7 +84,7 @@ Encargado de determinar de forma autónoma el parámetro de temperatura operativ
 
 ### 4. `routing` (Motor Prescriptivo CVRPPD, Política en Cascada y Turnos de 8h)
 Encargado de traducir el estado de la red, las predicciones multi-horizonte y $\tau_{\text{mode}}$ en hojas de ruta óptimas para la flota real de Zaragoza (hasta **6 furgonetas**, **22 plazas**, techo operativo de **90 minutos** entre paradas y `6 min` de maniobra):
-* **`config.py`:** Centraliza parámetros físicos de flota (`NUM_VEHICLES = 6`, `VEHICLE_CAPACITY = 22`, `INITIAL_LOAD = 11`, `MAX_ROUTE_DURATION_MIN = 90`, `SERVICE_TIME_MIN = 6`), coordenadas de la base logística (**Carretera de Cogullada, 20, naves 5-6**) y constantes de la política adaptativa en cascada.
+* **`config.py`:** Centraliza parámetros físicos de flota (`NUM_VEHICLES = 6`, `VEHICLE_CAPACITY = 22`, `INITIAL_LOAD = 0`, `MAX_ROUTE_DURATION_MIN = 90`, `SERVICE_TIME_MIN = 6`), coordenadas de la base logística (**Carretera de Cogullada, 20, naves 5-6**) y constantes de la política adaptativa en cascada.
 * **`schemas.py`:** Contratos Pydantic (`VehicleState`, `RouteStop`, `VehicleRoute`, `RoutePlanKPIs` y `RoutePlan`).
 * **`shifts.py`:** Implementa el **calendario de turnos continuos de 8 horas (sin turnos partidos)** calibrado sobre 33 días reales de Zaragoza (`resolve_shift_fleet_plan`, `split_fleet_by_shift`). En lugar de mantener 6 furgonetas fijas las 24 h (18 turnos/día), escalona los horarios de entrada para concentrar flota en horas punta y liberar unidades a reserva/taller en franjas valle:
   * **Días Laborables (`WEEKDAY`) — 13 turnos continuos (`104 h-furgoneta`, -27,8 % vs. flota fija):**
@@ -128,6 +130,7 @@ from modeling.features import build_feature_matrix
 from modeling.train import train_and_save_models
 from modeling.retrain import run_retrain_and_promote
 from modeling.predict import run_batch_inference
+from modeling.monitoring import evaluate_drift_alert
 from agent import decidir_tau
 from routing import resolve_shift_fleet_plan, run_single_cycle
 from orchestration import run_dispatch_cycle

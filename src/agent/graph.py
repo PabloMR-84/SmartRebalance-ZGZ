@@ -6,9 +6,9 @@ import json
 import logging
 import operator
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Annotated, Any, Optional, TypedDict
+from typing import Annotated, Any, TypedDict
 
 from dotenv import load_dotenv
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
@@ -16,7 +16,7 @@ from langchain_google_genai import ChatGoogleGenerativeAI
 from langgraph.graph import END, StateGraph
 from langgraph.prebuilt import ToolNode
 
-from agent.schemas import DecisionTau, SYSTEM_PROMPT_TAU
+from agent.schemas import SYSTEM_PROMPT_TAU, DecisionTau
 from agent.tools import build_agent_tools
 
 logger = logging.getLogger(__name__)
@@ -26,7 +26,7 @@ class AgentState(TypedDict):
     messages: Annotated[list[BaseMessage], operator.add]
     timestamp_objetivo: str
     contexto_extra: str
-    decision: Optional[dict[str, Any]]
+    decision: dict[str, Any] | None
     fuente_decision: str
     iteraciones_tools: int
 
@@ -56,7 +56,7 @@ def _log_decision_llmops(
     """Persiste cada decisión autónoma en JSONL para auditoría y trazabilidad LLMOps."""
     log_path.parent.mkdir(parents=True, exist_ok=True)
     registro = {
-        "logged_at_utc": datetime.now(timezone.utc).isoformat(),
+        "logged_at_utc": datetime.now(UTC).isoformat(),
         "timestamp_objetivo": timestamp_objetivo,
         "contexto_extra": contexto_extra,
         "fuente_decision": fuente_decision,
@@ -133,7 +133,7 @@ def decidir_tau(
     timestamp_iso: str,
     predictions_path: Path,
     contexto_extra: str = "Sin incidencias especiales reportadas en Zaragoza.",
-    log_path: Optional[Path] = None,
+    log_path: Path | None = None,
     agent_app: Any = None,
 ) -> dict[str, Any]:
     """Punto de entrada principal para obtener tau_mode desde scripts/ o src/routing/."""

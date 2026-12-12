@@ -249,15 +249,27 @@ def render_fleet_view(plan: Optional[RoutePlan]) -> None:
         annotation_font_color=chart_font_color,
     )
     fig_time.update_layout(
-        height=330,
-        margin=dict(l=20, r=20, t=45, b=20),
+        height=350,
+        margin=dict(l=56, r=20, t=48, b=52),
         paper_bgcolor="#111B20" if is_dark else "rgba(0,0,0,0)",
         plot_bgcolor="#111B20" if is_dark else "rgba(0,0,0,0)",
         font=dict(color=chart_font_color),
         title=dict(font=dict(color=chart_font_color)),
         legend=dict(font=dict(color=chart_font_color)),
-        xaxis=dict(gridcolor=chart_grid_color, tickfont=dict(color=chart_font_color), title_font=dict(color=chart_font_color)),
-        yaxis=dict(gridcolor=chart_grid_color, tickfont=dict(color=chart_font_color), title_font=dict(color=chart_font_color)),
+        xaxis=dict(
+            gridcolor=chart_grid_color,
+            tickfont=dict(color=chart_font_color),
+            title_font=dict(color=chart_font_color),
+            title_standoff=10,
+            automargin=True,
+        ),
+        yaxis=dict(
+            gridcolor=chart_grid_color,
+            tickfont=dict(color=chart_font_color),
+            title_font=dict(color=chart_font_color),
+            title_standoff=10,
+            automargin=True,
+        ),
     )
     st.plotly_chart(fig_time, use_container_width=True, theme=None)
 
@@ -476,13 +488,25 @@ def render_fleet_view(plan: Optional[RoutePlan]) -> None:
         annotation_font_color=chart_font_color,
     )
     fig_load.update_layout(
-        height=300,
-        margin=dict(l=20, r=20, t=45, b=20),
+        height=320,
+        margin=dict(l=56, r=20, t=48, b=52),
         paper_bgcolor="#111B20" if is_dark else "rgba(0,0,0,0)",
         plot_bgcolor="#111B20" if is_dark else "rgba(0,0,0,0)",
         font=dict(color=chart_font_color),
         title=dict(font=dict(color=chart_font_color)),
-        xaxis=dict(gridcolor=chart_grid_color, tickfont=dict(color=chart_font_color), title_font=dict(color=chart_font_color)),
-        yaxis=dict(gridcolor=chart_grid_color, tickfont=dict(color=chart_font_color), title_font=dict(color=chart_font_color)),
+        xaxis=dict(
+            gridcolor=chart_grid_color,
+            tickfont=dict(color=chart_font_color),
+            title_font=dict(color=chart_font_color),
+            title_standoff=10,
+            automargin=True,
+        ),
+        yaxis=dict(
+            gridcolor=chart_grid_color,
+            tickfont=dict(color=chart_font_color),
+            title_font=dict(color=chart_font_color),
+            title_standoff=10,
+            automargin=True,
+        ),
     )
     st.plotly_chart(fig_load, use_container_width=True, theme=None)

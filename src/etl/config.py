@@ -9,6 +9,7 @@ general de ejecución.
 
 import os
 from pathlib import Path
+
 from dotenv import load_dotenv
 
 # 1. Cargar variables de entorno desde el archivo .env ubicado en la raíz

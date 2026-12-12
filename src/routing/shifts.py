@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Literal, Optional
+from typing import Literal
 
 import pandas as pd
 
@@ -54,7 +54,7 @@ SHIFT_SCHEDULES: dict[Literal["WEEKDAY", "WEEKEND"], list[ContinuousShift]] = {
 
 def resolve_shift_fleet_plan(
     ts: pd.Timestamp,
-    day_type_effective: Optional[str] = None,
+    day_type_effective: str | None = None,
     max_fleet: int = NUM_VEHICLES,
 ) -> dict:
     """Devuelve el número de furgonetas activas y en reserva según el horario continuo de 8h."""

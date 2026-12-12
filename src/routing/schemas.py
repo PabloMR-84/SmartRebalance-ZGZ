@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Literal, Optional
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -17,12 +17,12 @@ class VehicleState(BaseModel):
         ...,
         description="Tipo de ubicación actual de la furgoneta.",
     )
-    station_id: Optional[int] = Field(
+    station_id: int | None = Field(
         default=None,
         description="ID de estación Bizi si location_type == 'STATION'.",
     )
-    latitude: Optional[float] = Field(default=None, description="Latitud de la ubicación.")
-    longitude: Optional[float] = Field(default=None, description="Longitud de la ubicación.")
+    latitude: float | None = Field(default=None, description="Latitud de la ubicación.")
+    longitude: float | None = Field(default=None, description="Longitud de la ubicación.")
     current_load: int = Field(
         ...,
         ge=0,
@@ -70,7 +70,7 @@ class RouteStop(BaseModel):
         ge=0.0,
         description="Tiempo acumulado de ruta operativa desde la llegada a la parada #1 (min).",
     )
-    eta: Optional[str] = Field(default=None, description="Hora estimada de llegada (ISO 8601).")
+    eta: str | None = Field(default=None, description="Hora estimada de llegada (ISO 8601).")
 
 
 class VehicleRoute(BaseModel):
@@ -78,9 +78,9 @@ class VehicleRoute(BaseModel):
 
     vehicle_id: str
     start_location_type: Literal["DEPOT", "STATION", "VIRTUAL"]
-    start_station_id: Optional[int] = None
+    start_station_id: int | None = None
     end_location_type: Literal["DEPOT", "STATION", "VIRTUAL"]
-    end_station_id: Optional[int] = None
+    end_station_id: int | None = None
     initial_load: int = Field(..., ge=0, le=VEHICLE_CAPACITY)
     final_load: int = Field(..., ge=0, le=VEHICLE_CAPACITY)
     approach_time_min: float = Field(

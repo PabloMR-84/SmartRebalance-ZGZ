@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 import logging
 from pathlib import Path
-from typing import Optional
 
 from routing.config import DEPOT_ADDRESS, DEPOT_LAT, DEPOT_LON, DEPOT_NAME
 from routing.schemas import RoutePlan, VehicleState
@@ -77,9 +76,9 @@ def _get_street_polyline(
 def export_routes_map_html(
     plan: RoutePlan,
     output_path: Path,
-    graph_path: Optional[Path] = None,
-    initial_fleet_state: Optional[list[VehicleState]] = None,
-    day_type_effective: Optional[str] = None,
+    graph_path: Path | None = None,
+    initial_fleet_state: list[VehicleState] | None = None,
+    day_type_effective: str | None = None,
 ) -> Path:
     """Genera un mapa interactivo Folium con aproximación (discontinua) y ruta (continua)."""
     import folium
@@ -145,15 +144,23 @@ def export_routes_map_html(
             raw_ops = json.loads(operators_file.read_text(encoding="utf-8")).get(day_type, {})
             active_shifts = []
             if day_type == "WEEKDAY":
-                if hour >= 22 or hour < 6: active_shifts.append("Noche")
-                if 6 <= hour < 14: active_shifts.append("Mañana Base")
-                if 7 <= hour < 15: active_shifts.append("Refuerzo Mañana")
-                if 14 <= hour < 22: active_shifts.append("Tarde")
+                if hour >= 22 or hour < 6:
+                    active_shifts.append("Noche")
+                if 6 <= hour < 14:
+                    active_shifts.append("Mañana Base")
+                if 7 <= hour < 15:
+                    active_shifts.append("Refuerzo Mañana")
+                if 14 <= hour < 22:
+                    active_shifts.append("Tarde")
             else:
-                if 0 <= hour < 8: active_shifts.append("Noche")
-                if 8 <= hour < 16: active_shifts.append("Mañana")
-                if 13 <= hour < 21: active_shifts.append("Refuerzo Ocio")
-                if 16 <= hour < 24: active_shifts.append("Tarde-Noche")
+                if 0 <= hour < 8:
+                    active_shifts.append("Noche")
+                if 8 <= hour < 16:
+                    active_shifts.append("Mañana")
+                if 13 <= hour < 21:
+                    active_shifts.append("Refuerzo Ocio")
+                if 16 <= hour < 24:
+                    active_shifts.append("Tarde-Noche")
             for sh in active_shifts:
                 for vid, name in raw_ops.get(sh, {}).items():
                     if str(name).strip():

@@ -1,0 +1,39 @@
+# Secretos y entorno local (NUNCA dentro de la imagen)
+.env
+.streamlit/secrets.toml
+.venv/
+venv/
+
+# Control de versiones y cachés
+.git/
+.gitignore
+.github/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.ipynb_checkpoints/
+cache/
+
+# Datos pesados y artefactos locales (se montan por volumen en docker-compose)
+data/
+models/lgbm_candidate/
+models/archive/
+*.joblib
+*.pkl
+*.parquet
+*.csv
+*.graphml
+
+# Logs, notebooks y documentación auxiliar
+logs/
+notebooks/
+docs/
+material/
+*.pdf
+*.log
+desktop.ini
+Thumbs.db
+.DS_Store
