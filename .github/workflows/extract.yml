@@ -30,20 +30,36 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Ejecutar script de extracción
+      - name: Ejecutar extracción, commit y push seguro
         env:
           BIZI_API_KEY: ${{ secrets.BIZI_API_KEY }}
-        run: python extract.py
-
-      - name: Hacer commit y push de los archivos Parquet
         run: |
           git config --local user.email "github-actions[bot]@users.noreply.github.com"
           git config --local user.name "github-actions[bot]"
-          git add data/raw/historical/*.parquet
-          if git diff --cached --quiet; then
-            echo "No hay cambios nuevos en los archivos Parquet."
-            exit 0
-          fi
-          git commit -m "chrono: auto-extracción parquet [skip ci]"
-          git pull --rebase origin main
-          git push origin main
+
+          for attempt in 1 2 3; do
+            echo "Intento $attempt/3: sincronizando con origin/main..."
+            git fetch origin main
+            git reset --hard origin/main
+
+            python extract.py
+
+            git add data/raw/historical/*.parquet
+            if git diff --cached --quiet; then
+              echo "No hay cambios nuevos en los archivos Parquet."
+              exit 0
+            fi
+
+            git commit -m "chrono: auto-extracción parquet [skip ci]"
+
+            if git push origin main; then
+              echo "Push completado correctamente."
+              exit 0
+            fi
+
+            echo "Push rechazado (origin/main avanzó). Reintentando en 5s..."
+            sleep 5
+          done
+
+          echo "Error: no se pudo completar el push tras 3 intentos."
+          exit 1
